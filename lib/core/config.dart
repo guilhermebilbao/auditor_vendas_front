@@ -31,5 +31,5 @@ const urlPrivacidade = String.fromEnvironment(
 );
 const versaoTermos = String.fromEnvironment(
   'VERSAO_TERMOS',
-  defaultValue: '2026-10',
+  defaultValue: '2026-11',
 );
