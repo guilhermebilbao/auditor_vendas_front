@@ -104,6 +104,11 @@ String mensagemDoErro(Object erro) {
       return 'A assinatura desta loja foi cancelada.';
     case 'CADASTRO_INDISPONIVEL':
       return 'O cadastro pelo app não está disponível. Fale com o suporte.';
+    case 'FIPE_INDISPONIVEL':
+      return 'A consulta FIPE está fora do ar agora. Tente de novo em alguns '
+          'minutos.';
+    case 'FIPE_NAO_ENCONTRADO':
+      return 'Veículo não encontrado na tabela FIPE.';
     case 'BANCO_INDISPONIVEL':
     case 'ERRO_INTERNO':
       return 'Erro no servidor.$suporte';
@@ -120,6 +125,7 @@ const _repetiveis = {
   'IA_INDISPONIVEL',
   'IA_RESPOSTA_INVALIDA',
   'IA_TIMEOUT',
+  'FIPE_INDISPONIVEL',
   'BANCO_INDISPONIVEL',
   'ERRO_INTERNO',
   ApiException.desconhecido,

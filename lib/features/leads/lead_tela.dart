@@ -13,6 +13,8 @@ import '../../widgets/selos.dart';
 import '../auditoria/painel_auditorias.dart';
 import '../conversa/conversa_controller.dart';
 import '../conversa/conversa_view.dart';
+import '../fipe/fipe_repo.dart';
+import '../fipe/painel_fipe.dart';
 import 'leads_repo.dart';
 import 'modelos.dart';
 
@@ -243,7 +245,19 @@ class _LeadTelaState extends ConsumerState<LeadTela> {
               ),
             ],
           ),
-          actions: [menu],
+          actions: [
+            // Admin e gerente, os papéis que entram no app (spec 25, decisão 2).
+            IconButton(
+              tooltip: 'Consultar FIPE',
+              icon: const Icon(Icons.request_quote_outlined),
+              onPressed: () => abrirPainelFipe(
+                context,
+                repo: ref.read(fipeRepoProvider),
+                leadId: widget.id,
+              ),
+            ),
+            menu,
+          ],
           bottom: desktop
               ? null
               : const TabBar(
