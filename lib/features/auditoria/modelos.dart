@@ -230,6 +230,7 @@ class Auditoria {
     required this.promptVersao,
     required this.transcricoesPendentes,
     required this.observacaoGerente,
+    this.roteiroAudio,
   });
 
   final ResumoAuditoria resumo;
@@ -239,6 +240,9 @@ class Auditoria {
   final String promptVersao;
   final int transcricoesPendentes;
   final String observacaoGerente;
+
+  /// Texto do resumo em áudio; nulo até alguém pedir (spec 27).
+  final String? roteiroAudio;
 
   int get id => resumo.id;
 
@@ -250,6 +254,9 @@ class Auditoria {
     promptVersao: texto(j['prompt_versao']),
     transcricoesPendentes: inteiro(j['transcricoes_pendentes']) ?? 0,
     observacaoGerente: texto(j['observacao_gerente']),
+    roteiroAudio: j['roteiro_audio'] is String
+        ? j['roteiro_audio'] as String
+        : null,
   );
 }
 

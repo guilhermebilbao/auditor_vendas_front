@@ -21,9 +21,13 @@ final auditoriaProvider = FutureProvider.autoDispose.family<Auditoria, int>(
 );
 
 class AuditoriaRepo {
-  const AuditoriaRepo(this._api);
+  AuditoriaRepo(this._api);
 
   final ClienteApi _api;
+
+  /// Roteiros já buscados nesta sessão: trocar de aba e voltar não chama a
+  /// rede de novo (spec 27, etapa 2, item 2).
+  final _roteiros = <int, String>{};
 
   /// `POST /leads/{id}/auditar`. Pode levar até ~80s (espera de áudios + IA).
   Future<ResultadoAuditoria> auditar(int leadId, {bool forcar = false}) async {
@@ -50,6 +54,17 @@ class AuditoriaRepo {
 
   Future<Auditoria> buscar(int id) async =>
       Auditoria.deJson(mapa((await _api.get('/auditorias/$id')).data));
+
+  /// `POST /auditorias/{id}/roteiro-audio`: o servidor gera com IA só no
+  /// primeiro pedido; depois devolve o gravado (spec 27).
+  Future<String> roteiroAudio(int id) async {
+    if (_roteiros[id] case final roteiro?) return roteiro;
+    final resposta = await _api.post(
+      '/auditorias/$id/roteiro-audio',
+      timeout: timeoutIA,
+    );
+    return _roteiros[id] = texto(mapa(resposta.data)['roteiro']);
+  }
 
   /// `PATCH /auditorias/{id}`: só os campos informados mudam.
   Future<Auditoria> atualizar(

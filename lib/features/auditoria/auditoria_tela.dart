@@ -180,7 +180,12 @@ class _AuditoriaTelaState extends ConsumerState<AuditoriaTela> {
             ),
           ),
         const SizedBox(height: 12),
-        AnaliseView(a.analise, aoRefazer: () => _refazer(a.leadId)),
+        AnaliseView(
+          a.analise,
+          aoRefazer: () => _refazer(a.leadId),
+          auditoriaId: a.id,
+          roteiroAudio: a.roteiroAudio,
+        ),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(14),

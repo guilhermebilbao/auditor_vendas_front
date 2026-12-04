@@ -5,15 +5,28 @@ import '../../core/formatos.dart';
 import '../../widgets/estados.dart';
 import '../../widgets/selos.dart';
 import 'modelos.dart';
+import 'resumo_em_audio.dart';
 
 enum _Aba { vendedor, cliente }
 
 /// Análise da IA (F04, itens 5 a 9, e spec 21, etapa 2): o resumo lado a lado
 /// e as abas Vendedor e Cliente. Não rola sozinha: entra numa lista.
 class AnaliseView extends StatefulWidget {
-  const AnaliseView(this.analise, {super.key, this.aoRefazer});
+  const AnaliseView(
+    this.analise, {
+    super.key,
+    this.aoRefazer,
+    this.auditoriaId,
+    this.roteiroAudio,
+  });
 
   final AnaliseIA analise;
+
+  /// Com o id, o Plano de ação oferece o resumo em áudio (spec 27).
+  final int? auditoriaId;
+
+  /// `roteiro_audio` já gravado, se houver.
+  final String? roteiroAudio;
 
   /// Refaz a auditoria (`?forcar=true`); oferecido quando a análise do cliente
   /// não existe (auditoria anterior ao prompt v3).
@@ -53,7 +66,11 @@ class _AnaliseViewState extends State<AnaliseView> {
           ),
         ),
         if (_aba == _Aba.vendedor)
-          _AbaVendedor(a)
+          _AbaVendedor(
+            a,
+            auditoriaId: widget.auditoriaId,
+            roteiroAudio: widget.roteiroAudio,
+          )
         else if (a.cliente case final cliente?)
           _AbaCliente(cliente, a.indiceDificuldadeCliente)
         else
@@ -134,9 +151,11 @@ class _ResumoLadoALado extends StatelessWidget {
 }
 
 class _AbaVendedor extends StatelessWidget {
-  const _AbaVendedor(this.a);
+  const _AbaVendedor(this.a, {this.auditoriaId, this.roteiroAudio});
 
   final AnaliseIA a;
+  final int? auditoriaId;
+  final String? roteiroAudio;
 
   @override
   Widget build(BuildContext context) {
@@ -238,6 +257,12 @@ class _AbaVendedor extends StatelessWidget {
                   label: const Text('Copiar'),
                 ),
           filhos: [
+            // Sem feedback, não há o que resumir (spec 27, etapa 2, item 1).
+            if (auditoriaId != null && a.feedbackVendedor.isNotEmpty)
+              BotaoResumoEmAudio(
+                auditoriaId: auditoriaId!,
+                roteiro: roteiroAudio,
+              ),
             Text('Feedback para o vendedor', style: tema.textTheme.labelLarge),
             const SizedBox(height: 4),
             Container(

@@ -107,6 +107,9 @@ String mensagemDoErro(Object erro) {
     case 'FIPE_INDISPONIVEL':
       return 'A consulta FIPE está fora do ar agora. Tente de novo em alguns '
           'minutos.';
+    case 'AUDITORIA_SEM_PLANO':
+      return 'Esta auditoria é antiga, sem Plano de ação. Refaça a auditoria '
+          'para ouvir o resumo.';
     case 'FIPE_NAO_ENCONTRADO':
       return 'Veículo não encontrado na tabela FIPE.';
     case 'BANCO_INDISPONIVEL':

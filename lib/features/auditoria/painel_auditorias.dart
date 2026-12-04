@@ -80,6 +80,7 @@ class PainelAuditorias extends ConsumerWidget {
           AnaliseView(
             resultado.analise,
             aoRefazer: () => pedido.auditar(forcar: true),
+            auditoriaId: resultado.auditoriaId,
           ),
         ],
         const TituloSecao('Histórico de auditorias'),

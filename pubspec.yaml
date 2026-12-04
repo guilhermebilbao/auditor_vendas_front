@@ -45,6 +45,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   url_launcher: ^6.3.3
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:
