@@ -71,6 +71,21 @@ flutter:
 
   assets:
     - assets/logo/
+    - assets/fontes/Inter-LICENSE.txt
+
+  # Inter (SIL OFL 1.1), embutida para não depender de rede.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fontes/Inter-Regular.ttf
+        - asset: assets/fontes/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fontes/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fontes/Inter-Bold.ttf
+          weight: 700
+        - asset: assets/fontes/Inter-ExtraBold.ttf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:

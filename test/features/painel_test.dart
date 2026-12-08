@@ -1,0 +1,246 @@
+import 'package:auditor_vendas_front/app/tema.dart';
+import 'package:auditor_vendas_front/core/api/pagina.dart';
+import 'package:auditor_vendas_front/core/formatos.dart';
+import 'package:auditor_vendas_front/core/sessao/modelos.dart';
+import 'package:auditor_vendas_front/core/sessao/sessao.dart';
+import 'package:auditor_vendas_front/features/atuacao/atuacao_repo.dart';
+import 'package:auditor_vendas_front/features/atuacao/modelos.dart';
+import 'package:auditor_vendas_front/features/atuacao/painel_blocos.dart';
+import 'package:auditor_vendas_front/features/atuacao/painel_tela.dart';
+import 'package:auditor_vendas_front/features/leads/modelos.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+class _SessaoFixa extends SessaoNotifier {
+  @override
+  EstadoSessao build() => const EstadoSessao(
+    StatusSessao.logado,
+    usuario: Usuario(
+      id: 1,
+      nome: 'Mariana Souza',
+      email: 'm@loja.com',
+      papel: 'gerente',
+      ativo: true,
+      senhaDefinida: true,
+    ),
+    loja: Loja(
+      id: 'l1',
+      nome: 'Auto Center Exemplo de Nome Bem Comprido',
+      retencaoMeses: 12,
+      slaRespostaMin: 15,
+      horarioComercial: {},
+      pesosCriterios: {},
+      nomeCurtoInformado: 'Exemplo',
+    ),
+  );
+}
+
+MetricasGrupo _grupo({
+  int? vendedorId,
+  String nome = '',
+  double? foraSla = 20.9,
+  int aguardando = 18,
+}) => MetricasGrupo(
+  vendedorId: vendedorId,
+  vendedorNome: nome,
+  leads: 27,
+  respostas: 100,
+  respostasForaSla: 21,
+  percentualForaSla: foraSla,
+  tempoPrimeiraResposta: const Distribuicao(p50Seg: 60),
+  tempoResposta: const Distribuicao(p50Seg: 60, p90Seg: 5040),
+  leadsAguardandoResposta: aguardando,
+);
+
+Lead _lead(int id, String nome, Duration espera, {int vendedor = 1}) => Lead(
+  id: id,
+  vendedorId: vendedor,
+  vendedorNome: vendedor == 1 ? 'Guilherme Vendedor' : 'Ana Vendedora',
+  telefone: '554891141595',
+  pushName: nome,
+  temperatura: '',
+  ultimaMensagemEm: DateTime.now().subtract(espera),
+  ultimaMensagem: '',
+  aguardandoResposta: true,
+  totalMensagens: 3,
+);
+
+Future<void> _abrirPainel(
+  WidgetTester tester, {
+  required Size tamanho,
+  required Brightness brilho,
+  int aguardando = 18,
+  List<Lead>? fila,
+}) async {
+  tester.view.physicalSize = tamanho;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  final metricas = MetricasAgregadas(
+    slaRespostaSeg: 900,
+    total: _grupo(aguardando: aguardando),
+    porVendedor: [_grupo(vendedorId: 1, nome: 'Guilherme Vendedor')],
+  );
+  final roteador = GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, _) => PainelTela(periodo: Periodo.deTipo('30d')),
+      ),
+    ],
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sessaoProvider.overrideWith(_SessaoFixa.new),
+        metricasProvider.overrideWith((ref, _) async => metricas),
+        esquecidosProvider.overrideWith(
+          (ref, _) async => Pagina(
+            fila ??
+                [
+                  _lead(1, 'Davi', const Duration(hours: 5)),
+                  _lead(2, '', const Duration(days: 4)),
+                  _lead(3, 'Carla', const Duration(hours: 9), vendedor: 2),
+                ],
+            null,
+          ),
+        ),
+      ],
+      child: MaterialApp.router(
+        theme: tema(brilho),
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        routerConfig: roteador,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('Painel em várias telas e nos dois temas', () {
+    const tamanhos = {
+      'celular pequeno': Size(320, 640),
+      'celular': Size(412, 915),
+      'tablet retrato': Size(600, 1000),
+      'tablet deitado': Size(1000, 700),
+    };
+    for (final brilho in Brightness.values) {
+      for (final t in tamanhos.entries) {
+        testWidgets('${t.key}, tema ${brilho.name}: sem estouro de layout', (
+          tester,
+        ) async {
+          await _abrirPainel(tester, tamanho: t.value, brilho: brilho);
+          // Um overflow faria o teste falhar com exceção de renderização.
+          expect(tester.takeException(), isNull);
+          expect(find.text('PRECISA DE ATENÇÃO AGORA'), findsOneWidget);
+          expect(find.text('79,1%'), findsOneWidget);
+          expect(find.textContaining('Mariana'), findsOneWidget);
+        });
+      }
+    }
+
+    testWidgets('texto grande (acessibilidade) no celular não estoura', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _abrirPainel(
+        tester,
+        tamanho: const Size(360, 780),
+        brilho: Brightness.light,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('lista agrupa por vendedor, sem "Vendedor:" em cada linha', (
+    tester,
+  ) async {
+    await _abrirPainel(
+      tester,
+      tamanho: const Size(600, 3000),
+      brilho: Brightness.dark,
+    );
+    expect(find.text('Guilherme Vendedor'), findsWidgets);
+    expect(find.text('2 clientes'), findsOneWidget);
+    expect(find.text('1 cliente'), findsOneWidget);
+    expect(find.textContaining('Vendedor:'), findsNothing);
+    expect(find.text('Contato sem nome'), findsOneWidget);
+    expect(find.text('+55 (48) 9114-1595'), findsOneWidget);
+    expect(find.text('Exemplo · by'), findsOneWidget);
+  });
+
+  testWidgets('sem ninguém esperando: card "Tudo respondido!"', (tester) async {
+    await _abrirPainel(
+      tester,
+      tamanho: const Size(600, 3000),
+      brilho: Brightness.light,
+      aguardando: 0,
+      fila: const [],
+    );
+    expect(find.text('Tudo respondido!'), findsOneWidget);
+    expect(find.text('Responder agora'), findsNothing);
+    expect(
+      find.textContaining('Nenhum cliente esperando há mais de 2 horas'),
+      findsOneWidget,
+    );
+  });
+
+  group('regras do Painel', () {
+    test('período anterior tem o mesmo tamanho e termina na véspera', () {
+      final p = const Periodo('personalizado', '2026-11-09', '2026-12-08');
+      final a = p.anterior();
+      expect(a.desde, '2026-10-10');
+      expect(a.ate, '2026-11-08');
+      final hoje = const Periodo('hoje', '2026-12-08', '2026-12-08').anterior();
+      expect((hoje.desde, hoje.ate), ('2026-12-07', '2026-12-07'));
+    });
+
+    test('duração curta', () {
+      expect(formatarDuracaoCurta(null), '—');
+      expect(formatarDuracaoCurta(20), '< 1 min');
+      expect(formatarDuracaoCurta(60), '1 min');
+      expect(formatarDuracaoCurta(5040), '1h24');
+      expect(formatarDuracaoCurta(3600), '1h00');
+      expect(formatarDuracaoCurta(86400), '1 dia');
+      expect(formatarDuracaoCurta(3 * 86400 + 100), '3 dias');
+    });
+
+    test('saudação pelo relógio da loja (UTC-3)', () {
+      DateTime loja(int hora) => DateTime.utc(2026, 12, 8, hora + 3);
+      expect(saudacao(agora: loja(5)), 'Bom dia');
+      expect(saudacao(agora: loja(11)), 'Bom dia');
+      expect(saudacao(agora: loja(12)), 'Boa tarde');
+      expect(saudacao(agora: loja(17)), 'Boa tarde');
+      expect(saudacao(agora: loja(18)), 'Boa noite');
+      expect(saudacao(agora: loja(4)), 'Boa noite');
+    });
+
+    test('iniciais', () {
+      expect(iniciais('Auto Center Completta'), 'AC');
+      expect(iniciais('guilherme'), 'G');
+      expect(iniciais('  '), '?');
+    });
+
+    test('variação em pontos', () {
+      expect(formatarVariacaoPontos(1.25), '▲ +1,3 pts');
+      expect(formatarVariacaoPontos(-0.8), '▼ -0,8 pts');
+      expect(formatarVariacaoPontos(0.01), '= 0 pts');
+    });
+
+    test('grupos e linhas do maior para o menor tempo de espera', () {
+      final grupos = agruparPorVendedor([
+        _lead(1, 'a', const Duration(hours: 3)),
+        _lead(2, 'b', const Duration(hours: 9), vendedor: 2),
+        _lead(3, 'c', const Duration(hours: 5)),
+      ]);
+      expect(grupos.map((g) => g.$1), ['Ana Vendedora', 'Guilherme Vendedor']);
+      expect(grupos[1].$2.map((l) => l.pushName), ['c', 'a']);
+    });
+  });
+}

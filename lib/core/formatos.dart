@@ -95,6 +95,18 @@ String formatarDuracao(int? segundos) {
   return restoHoras == 0 ? '${dias}d' : '${dias}d${restoHoras}h';
 }
 
+/// Duração curta dos cartões do Painel: "12 min", "1h24", "3 dias".
+String formatarDuracaoCurta(int? segundos) {
+  if (segundos == null) return '—';
+  final minutos = (segundos / 60).round();
+  if (minutos < 1) return '< 1 min';
+  if (minutos < 60) return '$minutos min';
+  final horas = minutos ~/ 60;
+  if (horas < 24) return '${horas}h${_dois(minutos % 60)}';
+  final dias = horas ~/ 24;
+  return dias == 1 ? '1 dia' : '$dias dias';
+}
+
 String _umaCasa(num valor) => valor.toStringAsFixed(1).replaceAll('.', ',');
 
 /// Nota de 0 a 10 com vírgula decimal ("8,3"); `null` vira "—".

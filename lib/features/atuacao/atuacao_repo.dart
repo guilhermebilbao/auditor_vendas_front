@@ -23,14 +23,14 @@ final metricasProvider = FutureProvider.autoDispose
     );
 
 /// Fila de esquecidos: clientes sem resposta há mais que o limite (`30m`, `2h`
-/// ou `1d`), em tempo corrido.
+/// ou `1d`), em tempo corrido. Uma página só; o Painel oferece "Ver todos"
+/// quando a fila não acabou.
 final esquecidosProvider = FutureProvider.autoDispose
-    .family<List<Lead>, String>((ref, haMaisDe) async {
-      final pagina = await ref
+    .family<Pagina<Lead>, String>(
+      (ref, haMaisDe) => ref
           .watch(leadsRepoProvider)
-          .listar(FiltrosLeads(haMaisDe: haMaisDe), limite: 10);
-      return pagina.itens;
-    });
+          .listar(FiltrosLeads(haMaisDe: haMaisDe), limite: 30),
+    );
 
 final rankingProvider = FutureProvider.autoDispose
     .family<List<ItemRanking>, ({String desde, String ate})>(

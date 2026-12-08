@@ -223,6 +223,20 @@ class Periodo {
       ? {'desde': desde, 'ate': ate}
       : {'periodo': tipo};
 
+  /// O período de mesmo tamanho logo antes deste (para a variação "vs.
+  /// período anterior").
+  Periodo anterior() {
+    // Em UTC para o horário de verão não tirar um dia da conta.
+    final inicio = DateTime.parse('${desde}T00:00:00Z');
+    final fim = DateTime.parse('${ate}T00:00:00Z');
+    final dias = fim.difference(inicio).inDays + 1;
+    return Periodo(
+      'personalizado',
+      dataIso(inicio.subtract(Duration(days: dias))),
+      dataIso(inicio.subtract(const Duration(days: 1))),
+    );
+  }
+
   String get rotulo {
     if (tipo != 'personalizado') return rotulos[tipo]!;
     String br(String iso) => iso.split('-').reversed.join('/');

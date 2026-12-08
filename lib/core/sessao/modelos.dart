@@ -67,6 +67,8 @@ class Loja {
     this.boasVindasTexto = '',
     this.boasVindasEsperaSeg = 60,
     this.boasVindasVariacoes = const [],
+    this.logoUrl,
+    this.nomeCurtoInformado = '',
   });
 
   final String id;
@@ -103,6 +105,16 @@ class Loja {
   final String boasVindasTexto;
   final int boasVindasEsperaSeg;
   final List<String> boasVindasVariacoes;
+
+  /// Logo da loja (redesenho do Painel). O backend ainda não manda; sem ele,
+  /// o Painel mostra as iniciais de [nome].
+  final String? logoUrl;
+  final String nomeCurtoInformado;
+
+  /// Nome curto da assinatura do rodapé ("Completta · by EmplaKey"); sem ele,
+  /// o nome completo.
+  String get nomeCurto =>
+      nomeCurtoInformado.trim().isEmpty ? nome : nomeCurtoInformado.trim();
 
   bool get suspensa => estado == EstadoLoja.suspensa;
 
@@ -153,6 +165,8 @@ class Loja {
       boasVindasTexto: texto(j['boas_vindas_texto']),
       boasVindasEsperaSeg: inteiro(j['boas_vindas_espera_seg']) ?? 60,
       boasVindasVariacoes: listaDeTextos(j['boas_vindas_variacoes']),
+      logoUrl: texto(j['logo_url']).isEmpty ? null : texto(j['logo_url']),
+      nomeCurtoInformado: texto(j['nome_curto']),
     );
   }
 }

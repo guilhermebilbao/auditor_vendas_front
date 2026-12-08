@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +12,13 @@ import 'features/assinatura/loja_inativa_tela.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // A OFL pede que a licença acompanhe a fonte: aparece em "Licenças".
+  LicenseRegistry.addLicense(() async* {
+    final texto = await rootBundle.loadString(
+      'assets/fontes/Inter-LICENSE.txt',
+    );
+    yield LicenseEntryWithLineBreaks(['Inter'], texto);
+  });
   runApp(
     // Sem repetição automática: uma consulta que falha não pode ser refeita
     // sozinha (algumas chamam a IA). As telas oferecem "Tentar de novo".

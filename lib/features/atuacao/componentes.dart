@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/cores.dart';
 import '../../core/formatos.dart';
 import '../../widgets/selos.dart';
 import 'modelos.dart';
@@ -39,6 +40,39 @@ class SeletorPeriodo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final personalizado = periodo.tipo == 'personalizado';
+    final c = CoresEmplaKey.de(context);
+
+    // Sem o ✓ do Material: o fundo laranja já marca o escolhido (spec do
+    // redesenho do Painel, 4.3). Altura visual 40, toque estendido a 48.
+    Widget chip({
+      required String rotulo,
+      required bool selecionado,
+      required VoidCallback aoTocar,
+      IconData? icone,
+    }) => ChoiceChip(
+      showCheckmark: false,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      avatar: icone == null
+          ? null
+          : Icon(
+              icone,
+              size: 18,
+              color: selecionado ? c.sobreMarca : c.textoPrincipal,
+            ),
+      label: Text(
+        rotulo,
+        style: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 15,
+          color: selecionado ? c.sobreMarca : c.textoPrincipal,
+          fontWeight: selecionado ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
+      selected: selecionado,
+      onSelected: (_) => aoTocar(),
+    );
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -46,19 +80,17 @@ class SeletorPeriodo extends StatelessWidget {
           for (final e in Periodo.rotulos.entries)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(e.value),
-                selected: periodo.tipo == e.key,
-                onSelected: (_) => aoMudar(Periodo.deTipo(e.key)),
+              child: chip(
+                rotulo: e.value,
+                selecionado: periodo.tipo == e.key,
+                aoTocar: () => aoMudar(Periodo.deTipo(e.key)),
               ),
             ),
-          ChoiceChip(
-            avatar: personalizado
-                ? null
-                : const Icon(Icons.date_range, size: 18),
-            label: Text(personalizado ? periodo.rotulo : 'Personalizado'),
-            selected: personalizado,
-            onSelected: (_) => _personalizar(context),
+          chip(
+            icone: Icons.calendar_today_outlined,
+            rotulo: personalizado ? periodo.rotulo : 'Personalizado',
+            selecionado: personalizado,
+            aoTocar: () => _personalizar(context),
           ),
         ],
       ),

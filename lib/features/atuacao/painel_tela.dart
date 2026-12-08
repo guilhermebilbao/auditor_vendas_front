@@ -2,19 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/cores.dart';
+import '../../core/api/pagina.dart';
 import '../../core/ciclo.dart';
 import '../../core/formatos.dart';
 import '../../core/sessao/sessao.dart';
 import '../../widgets/barra_pilula.dart';
 import '../../widgets/estados.dart';
 import '../../widgets/navegacao.dart';
-import '../../widgets/selos.dart';
 import '../leads/modelos.dart';
-import 'componentes.dart';
 import 'atuacao_repo.dart';
+import 'componentes.dart';
 import 'modelos.dart';
+import 'painel_blocos.dart';
 
-/// Painel inicial (F05, itens 1 a 5). Nenhuma chamada daqui usa IA.
+/// Painel inicial (F05, itens 1 a 5), no layout do redesenho: identidade da
+/// loja no topo, o que precisa de ação primeiro, e a marca EmplaKey na
+/// interface. Nenhuma chamada daqui usa IA.
 class PainelTela extends ConsumerStatefulWidget {
   const PainelTela({super.key, required this.periodo});
 
@@ -26,9 +30,18 @@ class PainelTela extends ConsumerStatefulWidget {
 
 class _PainelTelaState extends ConsumerState<PainelTela> {
   String _limiteEsquecidos = '2h';
+  final _chaveFila = GlobalKey();
+
+  MetricasAgregadas? _ultimasMetricas;
+  DateTime? _atualizadoEm;
 
   ConsultaMetricas get _consulta =>
       (desde: widget.periodo.desde, ate: widget.periodo.ate, vendedorId: null);
+
+  ConsultaMetricas get _consultaAnterior {
+    final anterior = widget.periodo.anterior();
+    return (desde: anterior.desde, ate: anterior.ate, vendedorId: null);
+  }
 
   late final _ciclo = Ciclo(
     intervalo: const Duration(seconds: 60),
@@ -60,119 +73,230 @@ class _PainelTelaState extends ConsumerState<PainelTela> {
     Uri(path: '/', queryParameters: periodo.paraQuery()).toString(),
   );
 
+  void _abrirLead(Lead lead) => context.push('/leads/${lead.id}');
+
+  /// "Responder agora": rola até a fila; se ela estiver vazia no limite
+  /// escolhido, abre a lista de todos os clientes sem resposta.
+  void _responderAgora(Pagina<Lead>? fila) {
+    final alvo = _chaveFila.currentContext;
+    if (fila != null && fila.itens.isNotEmpty && alvo != null) {
+      Scrollable.ensureVisible(
+        alvo,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
+    context.go(const FiltrosLeads(aguardandoResposta: true).paraRota());
+  }
+
   @override
   Widget build(BuildContext context) {
-    final loja = ref.watch(sessaoProvider.select((s) => s.loja?.nome));
+    final sessao = ref.watch(sessaoProvider);
+    final loja = sessao.loja;
     final metricas = ref.watch(metricasProvider(_consulta));
+    final anteriores = ref.watch(metricasProvider(_consultaAnterior));
     final esquecidos = ref.watch(esquecidosProvider(_limiteEsquecidos));
+    final c = CoresEmplaKey.de(context);
+
+    // "Atualizado às": a hora em que chegou a última resposta do servidor.
+    if (metricas.hasValue &&
+        !identical(metricas.requireValue, _ultimasMetricas)) {
+      _ultimasMetricas = metricas.requireValue;
+      _atualizadoEm = DateTime.now();
+    }
+
+    final m = metricas.hasValue ? metricas.requireValue : null;
+    final fila = esquecidos.hasValue ? esquecidos.requireValue : null;
+    final falhou =
+        (metricas.hasError && m != null) ||
+        (esquecidos.hasError && fila != null);
+
+    double? variacao;
+    final foraAgora = m?.total.percentualForaSla;
+    final foraAntes = anteriores.hasValue && !anteriores.hasError
+        ? anteriores.requireValue.total.percentualForaSla
+        : null;
+    if (foraAgora != null && foraAntes != null) {
+      // Dentro da meta = 100 - fora; a diferença de "dentro" é a de "fora"
+      // com o sinal trocado.
+      variacao = foraAntes - foraAgora;
+    }
+
+    const espaco = SizedBox(height: Medidas.espacoBlocos);
+
+    // Card de destaque, medidor, KPIs e tabela por vendedor.
+    List<Widget> indicadores() {
+      if (m == null) {
+        if (metricas.hasError) {
+          return [
+            ErroTela(
+              metricas.error!,
+              aoTentarDeNovo: () => ref.invalidate(metricasProvider(_consulta)),
+            ),
+          ];
+        }
+        return const [
+          Esqueleto(altura: 130, raio: Medidas.raioCartaoGrande),
+          espaco,
+          Esqueleto(altura: 150, raio: Medidas.raioCartaoGrande),
+          espaco,
+          Esqueleto(altura: 260),
+        ];
+      }
+      return [
+        CartaoAtencao(
+          quantidade: m.total.leadsAguardandoResposta,
+          aoResponder: () => _responderAgora(fila),
+        ),
+        espaco,
+        CartaoMedidor(
+          percentualForaSla: m.total.percentualForaSla,
+          slaSeg: m.slaRespostaSeg,
+          variacaoPontos: variacao,
+        ),
+        espaco,
+        GradeKpis(m),
+      ];
+    }
+
+    List<Widget> porVendedor() => [
+      const TituloPainel('Por vendedor'),
+      const SizedBox(height: 12),
+      if (m == null)
+        const Esqueleto(altura: 120)
+      else
+        TabelaVendedores(
+          m.porVendedor,
+          aoTocar: (id) => context.push(
+            Uri(
+              path: '/vendedores/$id',
+              queryParameters: widget.periodo.paraQuery(),
+            ).toString(),
+          ),
+        ),
+    ];
+
+    List<Widget> semResposta() => [
+      TituloPainel(
+        key: _chaveFila,
+        'Sem resposta há mais de',
+        acao: SeletorLimite(
+          valor: _limiteEsquecidos,
+          aoMudar: (v) => setState(() => _limiteEsquecidos = v),
+        ),
+      ),
+      const SizedBox(height: 12),
+      if (fila != null)
+        ListaEsquecidos(
+          leads: fila.itens,
+          limite: _limiteEsquecidos,
+          aoAbrir: _abrirLead,
+          aoVerTodos: fila.acabou
+              ? null
+              : () => context.go(
+                  FiltrosLeads(haMaisDe: _limiteEsquecidos).paraRota(),
+                ),
+        )
+      else if (esquecidos.hasError)
+        ErroTela(
+          esquecidos.error!,
+          aoTentarDeNovo: () =>
+              ref.invalidate(esquecidosProvider(_limiteEsquecidos)),
+        )
+      else
+        const Esqueleto(altura: 220, raio: Medidas.raioCartaoGrande),
+    ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(loja ?? 'Painel')),
-      body: RefreshIndicator(
-        onRefresh: () => _recarregar().catchError((_) {}),
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            0,
-            16,
-            24 + BarraPilula.folgaInferior(context),
-          ),
-          children: [
-            SeletorPeriodo(periodo: widget.periodo, aoMudar: _mudarPeriodo),
-            const SizedBox(height: 12),
-            ValorAssincrono(
-              valor: metricas,
-              aoTentarDeNovo: () => ref.invalidate(metricasProvider(_consulta)),
-              construir: (m) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      backgroundColor: c.fundo,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: () => _recarregar().catchError((_) {}),
+          child: LayoutBuilder(
+            builder: (context, limites) {
+              // Tablet deitado e desktop: indicadores à esquerda, fila à
+              // direita.
+              final duasColunas = limites.maxWidth >= 900;
+              final margem = limites.maxWidth < 360 ? 16.0 : Medidas.margemTela;
+              return ListView(
+                padding: EdgeInsets.fromLTRB(
+                  margem,
+                  12,
+                  margem,
+                  24 + BarraPilula.folgaInferior(context),
+                ),
                 children: [
-                  CartoesMetricas(
-                    m,
-                    aoTocarSemResposta: () => context.go(
-                      const FiltrosLeads(aguardandoResposta: true).paraRota(),
-                    ),
-                  ),
-                  _filaDeEsquecidos(esquecidos),
-                  const TituloSecao('Por vendedor'),
-                  TabelaVendedores(
-                    m.porVendedor,
-                    aoTocar: (id) => context.push(
-                      Uri(
-                        path: '/vendedores/$id',
-                        queryParameters: widget.periodo.paraQuery(),
-                      ).toString(),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1200),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          FaixaMarca(atualizadoEm: _atualizadoEm),
+                          const SizedBox(height: 16),
+                          CabecalhoLoja(
+                            nomeLoja: loja?.nome ?? 'Painel',
+                            nomeUsuario: sessao.usuario?.nome ?? '',
+                            logoUrl: loja?.logoUrl,
+                          ),
+                          const SizedBox(height: 16),
+                          if (falhou) ...[
+                            AvisoFalhaAtualizar(
+                              aoTentar: () => _recarregar().catchError((_) {}),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          SeletorPeriodo(
+                            periodo: widget.periodo,
+                            aoMudar: _mudarPeriodo,
+                          ),
+                          espaco,
+                          if (duasColunas)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      ...indicadores(),
+                                      const SizedBox(height: 28),
+                                      ...porVendedor(),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 24),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: semResposta(),
+                                  ),
+                                ),
+                              ],
+                            )
+                          else ...[
+                            ...indicadores(),
+                            const SizedBox(height: 28),
+                            ...semResposta(),
+                            const SizedBox(height: 28),
+                            ...porVendedor(),
+                          ],
+                          const SizedBox(height: 28),
+                          RodapeAssinatura(nomeCurto: loja?.nomeCurto ?? ''),
+                        ],
+                      ),
                     ),
                   ),
                 ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _filaDeEsquecidos(AsyncValue<List<Lead>> esquecidos) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TituloSecao(
-          'Sem resposta há mais de',
-          acao: SegmentedButton<String>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: const [
-              ButtonSegment(value: '30m', label: Text('30min')),
-              ButtonSegment(value: '2h', label: Text('2h')),
-              ButtonSegment(value: '1d', label: Text('1d')),
-            ],
-            selected: {_limiteEsquecidos},
-            onSelectionChanged: (s) =>
-                setState(() => _limiteEsquecidos = s.first),
+              );
+            },
           ),
         ),
-        ValorAssincrono(
-          valor: esquecidos,
-          linhas: 2,
-          aoTentarDeNovo: () =>
-              ref.invalidate(esquecidosProvider(_limiteEsquecidos)),
-          construir: (leads) => leads.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text('Ninguém esperando há tanto tempo. 👏'),
-                )
-              : Card(
-                  child: Column(
-                    children: [
-                      for (final lead in leads)
-                        ListTile(
-                          dense: true,
-                          title: Text(
-                            lead.nome,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text('Vendedor: ${lead.vendedorNome}'),
-                          trailing: Text(
-                            formatarRelativo(lead.ultimaMensagemEm),
-                            style: const TextStyle(
-                              color: corAlerta,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          onTap: () => context.push('/leads/${lead.id}'),
-                        ),
-                      TextButton(
-                        onPressed: () => context.go(
-                          FiltrosLeads(haMaisDe: _limiteEsquecidos).paraRota(),
-                        ),
-                        child: const Text('Ver todos'),
-                      ),
-                    ],
-                  ),
-                ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -212,15 +336,19 @@ class _TabelaVendedoresState extends State<TabelaVendedores> {
   @override
   Widget build(BuildContext context) {
     if (widget.linhas.isEmpty) {
-      return const Text('Sem atividade de vendedores no período.');
+      return Text(
+        'Sem atividade de vendedores no período.',
+        style: TextStyle(color: CoresEmplaKey.de(context).textoApoio),
+      );
     }
     final tema = Theme.of(context);
+    final c = CoresEmplaKey.de(context);
     final linhas = [...widget.linhas]
       ..sort((a, b) {
         final ordem = Comparable.compare(_valor(a), _valor(b));
         return _crescente ? ordem : -ordem;
       });
-    const pequeno = TextStyle(fontSize: 13);
+    final pequeno = TextStyle(fontSize: 13, color: c.textoPrincipal);
 
     Widget cabecalho(int i) => InkWell(
       onTap: () => setState(() {
@@ -238,7 +366,7 @@ class _TabelaVendedoresState extends State<TabelaVendedores> {
               child: Text(
                 _colunas[i],
                 overflow: TextOverflow.ellipsis,
-                style: tema.textTheme.labelSmall,
+                style: tema.textTheme.labelSmall?.copyWith(color: c.textoSuave),
               ),
             ),
             if (_coluna == i)
@@ -257,9 +385,10 @@ class _TabelaVendedoresState extends State<TabelaVendedores> {
       style: pequeno.copyWith(color: cor),
     );
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+    return CartaoBase(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Material(
+        type: MaterialType.transparency,
         child: Table(
           columnWidths: const {
             0: FlexColumnWidth(3),
@@ -274,9 +403,7 @@ class _TabelaVendedoresState extends State<TabelaVendedores> {
             for (final g in linhas)
               TableRow(
                 decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: tema.colorScheme.outlineVariant),
-                  ),
+                  border: Border(top: BorderSide(color: c.divisoria)),
                 ),
                 children: [
                   InkWell(
@@ -290,7 +417,7 @@ class _TabelaVendedoresState extends State<TabelaVendedores> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: pequeno.copyWith(
-                          color: tema.colorScheme.primary,
+                          color: c.marcaTexto,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -300,11 +427,11 @@ class _TabelaVendedoresState extends State<TabelaVendedores> {
                   celula(formatarDuracao(g.tempoResposta.p50Seg)),
                   celula(
                     formatarPercentual(g.percentualForaSla),
-                    cor: (g.percentualForaSla ?? 0) > 0 ? corForaDoSla : null,
+                    cor: (g.percentualForaSla ?? 0) > 0 ? c.critico : null,
                   ),
                   celula(
                     '${g.leadsAguardandoResposta}',
-                    cor: g.leadsAguardandoResposta > 0 ? corAlerta : null,
+                    cor: g.leadsAguardandoResposta > 0 ? c.atencao : null,
                   ),
                 ],
               ),

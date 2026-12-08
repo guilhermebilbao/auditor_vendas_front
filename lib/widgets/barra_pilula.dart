@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
+import '../app/cores.dart';
+
 typedef DestinoBarra = ({String rotulo, IconData icone, IconData iconeAtivo});
 
 /// Barra de navegação inferior em forma de pílula flutuante, com efeito de
@@ -28,9 +30,9 @@ class BarraPilula extends StatefulWidget {
   final int indiceAtual;
   final ValueChanged<int> aoSelecionar;
 
-  static const _altura = 64.0;
-  static const _margemInferior = 12.0;
-  static const _raio = 32.0;
+  static const _altura = 72.0;
+  static const _margemInferior = 16.0;
+  static const _raio = 22.0;
 
   /// Espaço que a barra ocupa por cima do conteúdo, a ser reservado no fim
   /// de toda lista rolável de uma aba; sem ele, os últimos itens ficam
@@ -107,6 +109,7 @@ class _BarraPilulaState extends State<BarraPilula>
   @override
   Widget build(BuildContext context) {
     final cores = Theme.of(context).colorScheme;
+    final c = CoresEmplaKey.de(context);
     final escuro = Theme.of(context).brightness == Brightness.dark;
     final insetSistema = MediaQuery.viewPaddingOf(context).bottom;
 
@@ -128,9 +131,9 @@ class _BarraPilulaState extends State<BarraPilula>
             borderRadius: BorderRadius.circular(BarraPilula._raio),
             boxShadow: [
               BoxShadow(
-                color: cores.shadow.withValues(alpha: escuro ? 0.4 : 0.15),
-                blurRadius: 10,
-                offset: const Offset(0, 8),
+                color: cores.shadow.withValues(alpha: escuro ? 0.4 : 0.08),
+                blurRadius: escuro ? 10 : 16,
+                offset: Offset(0, escuro ? 8 : 4),
               ),
             ],
           ),
@@ -140,17 +143,11 @@ class _BarraPilulaState extends State<BarraPilula>
               filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  // O vidro sai da superfície do tema: clara no modo claro,
-                  // escura no escuro. No escuro fica mais opaco porque o
-                  // blur sobre fundo escuro quase não aparece e o texto
-                  // perderia contraste.
-                  color: cores.surfaceContainer.withValues(
-                    alpha: escuro ? 0.75 : 0.6,
-                  ),
+                  // Quase opaco: o vidro só insinua o conteúdo por trás, e
+                  // os rótulos mantêm o contraste nos dois temas.
+                  color: c.superficieNavegacao.withValues(alpha: 0.9),
                   borderRadius: BorderRadius.circular(BarraPilula._raio),
-                  border: Border.all(
-                    color: cores.outlineVariant.withValues(alpha: 0.6),
-                  ),
+                  border: Border.all(color: c.borda),
                 ),
                 child: LayoutBuilder(
                   builder: (context, limites) {
@@ -168,13 +165,11 @@ class _BarraPilulaState extends State<BarraPilula>
                             bottom: 0,
                             width: largura,
                             child: Padding(
-                              padding: const EdgeInsets.all(4),
+                              padding: const EdgeInsets.all(6),
                               child: DecoratedBox(
-                                decoration: ShapeDecoration(
-                                  shape: const StadiumBorder(),
-                                  color: cores.primary.withValues(
-                                    alpha: escuro ? 0.2 : 0.12,
-                                  ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(16),
+                                  color: c.marcaFundo,
                                 ),
                               ),
                             ),
@@ -243,10 +238,9 @@ class _ItemState extends State<_Item> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
+    final c = CoresEmplaKey.de(context);
     final ativo = widget.ativo;
-    final cor = ativo
-        ? tema.colorScheme.primary
-        : tema.colorScheme.onSurfaceVariant;
+    final cor = ativo ? c.marcaTexto : c.textoSuave;
 
     return Expanded(
       child: Semantics(
@@ -272,7 +266,8 @@ class _ItemState extends State<_Item> with SingleTickerProviderStateMixin {
                 duration: const Duration(milliseconds: 200),
                 style: tema.textTheme.labelSmall!.copyWith(
                   color: cor,
-                  fontWeight: ativo ? FontWeight.w600 : FontWeight.w500,
+                  fontSize: 12,
+                  fontWeight: ativo ? FontWeight.w700 : FontWeight.w500,
                 ),
                 child: Text(
                   widget.destino.rotulo,

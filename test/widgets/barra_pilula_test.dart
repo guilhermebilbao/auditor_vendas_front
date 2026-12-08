@@ -47,8 +47,8 @@ void main() {
       ),
     );
 
-    // Altura da pílula (64) + margem (12) + inset do sistema.
-    expect(folga, 64 + 12 + inset);
+    // Altura da pílula (72) + margem (16) + inset do sistema.
+    expect(folga, 72 + 16 + inset);
   });
 
   testWidgets('fora da casca a folga é zero', (tester) async {

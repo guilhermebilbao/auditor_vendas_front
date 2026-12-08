@@ -12,11 +12,7 @@ import '../widgets/estados.dart';
 import 'tema.dart';
 
 const _destinos = <DestinoBarra>[
-  (
-    rotulo: 'Painel',
-    icone: Icons.dashboard_outlined,
-    iconeAtivo: Icons.dashboard,
-  ),
+  (rotulo: 'Painel', icone: Icons.speed_outlined, iconeAtivo: Icons.speed),
   (rotulo: 'Leads', icone: Icons.forum_outlined, iconeAtivo: Icons.forum),
   (
     rotulo: 'Atuação',
