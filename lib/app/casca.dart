@@ -106,7 +106,10 @@ class Casca extends StatelessWidget {
               // vidro. As listas das abas compensam com
               // BarraPilula.folgaInferior.
               extendBody: true,
-              body: EscopoBarraPilula(child: conteudo),
+              body: EscopoBarraPilula(
+                contextoExterno: context,
+                child: conteudo,
+              ),
               bottomNavigationBar: BarraPilula(
                 destinos: _destinos,
                 indiceAtual: indice,

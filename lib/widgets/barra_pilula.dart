@@ -37,17 +37,18 @@ class BarraPilula extends StatefulWidget {
   /// presos atrás da pílula. Fora da casca com a barra (telas de detalhe,
   /// desktop) vale zero, então telas compartilhadas podem chamar sem medo.
   ///
-  /// Usa `viewPadding` e não `padding`: com `extendBody`, o Scaffold troca o
-  /// `padding.bottom` do body pela altura da própria barra, e somá-lo aqui
-  /// contaria a barra duas vezes. O `viewPadding` guarda só o inset real
-  /// do sistema (gestos/botões do Android, home indicator do iOS).
-  static double folgaInferior(BuildContext context) {
-    if (context.dependOnInheritedWidgetOfExactType<EscopoBarraPilula>() ==
-        null) {
-      return 0;
-    }
-    return _alturaTotal(context);
-  }
+  /// O valor vem do [EscopoBarraPilula], medido na [Casca] FORA do
+  /// Scaffold. Dentro do body não dá para medir: o Scaffold com
+  /// `bottomNavigationBar` remove o inset inferior do sistema do
+  /// `padding` e também do `viewPadding` do body (e depois, com
+  /// `extendBody`, põe a altura da barra no `padding`). Medir ali deixava de
+  /// fora a barra de gestos/botões do Android ou a taskbar do tablet, e o
+  /// fim das listas ficava escondido atrás da pílula.
+  static double folgaInferior(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<EscopoBarraPilula>()
+          ?.folgaInferior ??
+      0;
 
   static double _alturaTotal(BuildContext context) =>
       _altura + _margemInferior + MediaQuery.viewPaddingOf(context).bottom;
@@ -289,9 +290,19 @@ class _ItemState extends State<_Item> with SingleTickerProviderStateMixin {
 
 /// Marca a subárvore que fica atrás da [BarraPilula]; é o que faz
 /// [BarraPilula.folgaInferior] valer zero fora dela.
+///
+/// Criado com o `context` de fora do Scaffold, onde o `viewPadding` ainda
+/// traz o inset real do sistema.
 class EscopoBarraPilula extends InheritedWidget {
-  const EscopoBarraPilula({super.key, required super.child});
+  EscopoBarraPilula({
+    super.key,
+    required BuildContext contextoExterno,
+    required super.child,
+  }) : folgaInferior = BarraPilula._alturaTotal(contextoExterno);
+
+  final double folgaInferior;
 
   @override
-  bool updateShouldNotify(EscopoBarraPilula oldWidget) => false;
+  bool updateShouldNotify(EscopoBarraPilula oldWidget) =>
+      folgaInferior != oldWidget.folgaInferior;
 }
