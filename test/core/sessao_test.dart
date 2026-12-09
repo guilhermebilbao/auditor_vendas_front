@@ -107,6 +107,30 @@ void main() {
     expect(cofre.valor, isNull);
   });
 
+  test(
+    'app e tarefa em segundo plano renovando juntos: ninguém perde a sessão',
+    () async {
+      // Dois clientes no mesmo cofre, como o app aberto e a consulta do
+      // contador no ícone (spec 30): o segundo usa um refresh já trocado.
+      final app = criar();
+      final segundoPlano = ClienteApi(
+        armazenamento: cofre,
+        urlBase: 'http://teste',
+        adaptador: servidor,
+        agora: () => agora,
+      );
+      var perdeu = false;
+      app.sessao.aoPerder = () => perdeu = true;
+      segundoPlano.sessao.aoPerder = () => perdeu = true;
+
+      await Future.wait([app.get('/me'), segundoPlano.get('/me')]);
+
+      expect(perdeu, isFalse);
+      expect(servidor.vezes('/auth/refresh'), 3, reason: '1 recusado + 2 ok');
+      expect(cofre.valor, 'refresh-2');
+    },
+  );
+
   test('sem refresh token guardado, restaurar não chama o servidor', () async {
     final api = criar(refreshGuardado: null);
     expect(await api.sessao.restaurar(), isNull);

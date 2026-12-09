@@ -46,6 +46,8 @@ dependencies:
     sdk: flutter
   url_launcher: ^6.3.3
   flutter_tts: ^4.2.5
+  workmanager: ^0.10.10
+  flutter_local_notifications: ^22.3.0
 
 dev_dependencies:
   flutter_test:

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O ícone da notificação do contador (spec 30) é pedido pelo nome no Dart:
+     sem isto, o encolhimento de recursos do release o removeria. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_notificacao" />

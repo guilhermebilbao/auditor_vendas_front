@@ -13,6 +13,7 @@ import '../../widgets/navegacao.dart';
 import '../leads/modelos.dart';
 import 'atuacao_repo.dart';
 import 'componentes.dart';
+import 'contador_icone.dart';
 import 'modelos.dart';
 import 'painel_blocos.dart';
 
@@ -104,6 +105,13 @@ class _PainelTelaState extends ConsumerState<PainelTela> {
         !identical(metricas.requireValue, _ultimasMetricas)) {
       _ultimasMetricas = metricas.requireValue;
       _atualizadoEm = DateTime.now();
+      // Com o app aberto, o ícone acompanha o Painel (spec 30). Só no
+      // período padrão, o mesmo que a consulta em segundo plano usa.
+      if (widget.periodo.tipo == '30d') {
+        ref
+            .read(contadorIconeProvider)
+            .mostrar(_ultimasMetricas!.total.leadsAguardandoResposta);
+      }
     }
 
     final m = metricas.hasValue ? metricas.requireValue : null;

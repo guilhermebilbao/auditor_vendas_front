@@ -66,23 +66,35 @@ class ServicoSessao {
   }
 
   Future<Sessao> _renovar() async {
-    final refresh = await armazenamento.ler();
+    var refresh = await armazenamento.ler();
     if (refresh == null) {
       await perder();
       throw const ApiException(status: 401, codigo: 'NAO_AUTENTICADO');
     }
-    try {
-      final resposta = await _dio.post<dynamic>(
-        '/auth/refresh',
-        data: {'refresh_token': refresh},
-        options: _publica,
-      );
-      return await _aplicar(Sessao.deJson(mapa(resposta.data)));
-    } on DioException catch (e) {
-      final erro = ApiException.deDio(e);
-      // Sem rede não invalida a sessão: só o `401` do refresh.
-      if (erro.status == 401) await perder();
-      throw erro;
+    // Duas tentativas no máximo: a segunda só quando outro processo (a
+    // consulta do contador em segundo plano) trocou o refresh token enquanto
+    // esta renovação estava no ar.
+    for (var tentativa = 1; ; tentativa++) {
+      try {
+        final resposta = await _dio.post<dynamic>(
+          '/auth/refresh',
+          data: {'refresh_token': refresh},
+          options: _publica,
+        );
+        return await _aplicar(Sessao.deJson(mapa(resposta.data)));
+      } on DioException catch (e) {
+        final erro = ApiException.deDio(e);
+        if (erro.status == 401) {
+          final guardado = await armazenamento.ler();
+          if (tentativa == 1 && guardado != null && guardado != refresh) {
+            refresh = guardado;
+            continue;
+          }
+          await perder();
+        }
+        // Sem rede não invalida a sessão: só o `401` do refresh.
+        throw erro;
+      }
     }
   }
 

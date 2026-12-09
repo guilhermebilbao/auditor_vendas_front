@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:workmanager/workmanager.dart';
 
 import 'app/preferencia_tema.dart';
 import 'app/router.dart';
 import 'app/tema.dart';
 import 'core/sessao/sessao.dart';
+import 'features/atuacao/contador_icone.dart';
 import 'widgets/abertura_animada.dart';
 import 'features/assinatura/loja_inativa_tela.dart';
 
@@ -21,6 +23,10 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Inter'], texto);
   });
   final temaInicial = await const ArmazenamentoTemaSeguro().ler();
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    // Consulta do número no ícone com o app fechado (spec 30).
+    await Workmanager().initialize(despachanteContador);
+  }
   runApp(
     // Sem repetição automática: uma consulta que falha não pode ser refeita
     // sozinha (algumas chamam a IA). As telas oferecem "Tentar de novo".
@@ -38,6 +44,12 @@ class App extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(sessaoProvider.select((s) => s.status));
+    // Número no ícone (spec 30): liga com a sessão e desliga no logout.
+    ref.listen(sessaoProvider.select((s) => s.status), (_, novo) {
+      final contador = ref.read(contadorIconeProvider);
+      if (novo == StatusSessao.logado) contador.ativar();
+      if (novo == StatusSessao.deslogado) contador.desativar();
+    });
     return MaterialApp.router(
       title: 'EmplaKey',
       debugShowCheckedModeBanner: false,
