@@ -8,7 +8,7 @@ import 'app/preferencia_tema.dart';
 import 'app/router.dart';
 import 'app/tema.dart';
 import 'core/sessao/sessao.dart';
-import 'widgets/logo.dart';
+import 'widgets/abertura_animada.dart';
 import 'features/assinatura/loja_inativa_tela.dart';
 
 Future<void> main() async {
@@ -51,8 +51,8 @@ class App extends ConsumerWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // Nenhuma tela é montada antes de saber se há sessão (F01, item 4).
       builder: (context, child) => switch (status) {
-        StatusSessao.iniciando => const _Abertura(),
-        StatusSessao.semConexao => _Abertura(
+        StatusSessao.iniciando => const AberturaAnimada(),
+        StatusSessao.semConexao => AberturaAnimada(
           aoTentarDeNovo: () => ref.read(sessaoProvider.notifier).restaurar(),
         ),
         _ => FaixaDaLoja(
@@ -63,37 +63,6 @@ class App extends ConsumerWidget {
           child: child!,
         ),
       },
-    );
-  }
-}
-
-class _Abertura extends StatelessWidget {
-  const _Abertura({this.aoTentarDeNovo});
-
-  final VoidCallback? aoTentarDeNovo;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const LogoApp(largura: 240),
-            const SizedBox(height: 24),
-            if (aoTentarDeNovo == null)
-              const CircularProgressIndicator()
-            else ...[
-              const Text('Sem conexão com o servidor.'),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: aoTentarDeNovo,
-                child: const Text('Tentar de novo'),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }
