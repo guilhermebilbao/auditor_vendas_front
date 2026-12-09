@@ -300,6 +300,26 @@ void main() {
       expect(find.textContaining('Toque para assinar'), findsOneWidget);
     });
 
+    testWidgets(
+      'Mais tem os termos de uso e a privacidade, também para gerente',
+      (tester) async {
+        await abrirApp(tester, _sessaoNoEstado('ativa', papel: 'gerente'));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await tester.tap(find.text('Mais'));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await tester.scrollUntilVisible(
+          find.text('Política de privacidade'),
+          200,
+        );
+        expect(find.text('Termos de uso'), findsOneWidget);
+        expect(find.text('Política de privacidade'), findsOneWidget);
+      },
+    );
+
     testWidgets('loja suspensa navega com a faixa fixa', (tester) async {
       await abrirApp(
         tester,

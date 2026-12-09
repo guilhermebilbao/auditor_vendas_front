@@ -2,14 +2,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/config.dart';
 import '../../core/documento.dart';
 import '../../core/erros.dart';
 import '../../core/sessao/sessao.dart';
-import '../../widgets/estados.dart';
+import '../../widgets/abrir_link.dart';
 import 'definir_senha_tela.dart';
 import 'login_tela.dart';
 
@@ -34,17 +33,9 @@ class _CadastroTelaState extends ConsumerState<CadastroTela> {
   bool _enviado = false;
   String? _erro;
   late final _toqueTermos = TapGestureRecognizer()
-    ..onTap = () => _abrir(urlTermos);
+    ..onTap = () => abrirLink(context, urlTermos);
   late final _toquePrivacidade = TapGestureRecognizer()
-    ..onTap = () => _abrir(urlPrivacidade);
-
-  Future<void> _abrir(String url) async {
-    final abriu = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-    ).catchError((_) => false);
-    if (!abriu && mounted) snack(context, 'Não foi possível abrir $url');
-  }
+    ..onTap = () => abrirLink(context, urlPrivacidade);
 
   @override
   void dispose() {

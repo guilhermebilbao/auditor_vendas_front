@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/config.dart';
 import '../core/formatos.dart';
 import '../core/sessao/modelos.dart';
 import '../core/sessao/sessao.dart';
+import '../widgets/abrir_link.dart';
 import '../widgets/barra_pilula.dart';
 import '../widgets/estados.dart';
 import 'preferencia_tema.dart';
@@ -120,7 +122,8 @@ class Casca extends StatelessWidget {
 bool get _ehAndroid =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-/// Aba "Mais": conta, tema, administração (só para admin) e sair.
+/// Aba "Mais": conta, tema, administração (só para admin), termos e
+/// privacidade, e sair.
 class MaisTela extends ConsumerWidget {
   const MaisTela({super.key});
 
@@ -199,6 +202,22 @@ class MaisTela extends ConsumerWidget {
               'SLA, horário comercial, pesos e retenção',
             ),
           ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text('Sobre', style: tema.textTheme.labelLarge),
+          ),
+          ListTile(
+            leading: const Icon(Icons.description_outlined),
+            title: const Text('Termos de uso'),
+            trailing: const Icon(Icons.open_in_new, size: 20),
+            onTap: () => abrirLink(context, urlTermos),
+          ),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: const Text('Política de privacidade'),
+            trailing: const Icon(Icons.open_in_new, size: 20),
+            onTap: () => abrirLink(context, urlPrivacidade),
+          ),
           const Divider(),
           ListTile(
             leading: Icon(Icons.logout, color: tema.colorScheme.error),
