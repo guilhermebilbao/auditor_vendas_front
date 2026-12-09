@@ -4,13 +4,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'app/preferencia_tema.dart';
 import 'app/router.dart';
 import 'app/tema.dart';
 import 'core/sessao/sessao.dart';
 import 'widgets/logo.dart';
 import 'features/assinatura/loja_inativa_tela.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // A OFL pede que a licença acompanhe a fonte: aparece em "Licenças".
   LicenseRegistry.addLicense(() async* {
@@ -19,10 +20,15 @@ void main() {
     );
     yield LicenseEntryWithLineBreaks(['Inter'], texto);
   });
+  final temaInicial = await const ArmazenamentoTemaSeguro().ler();
   runApp(
     // Sem repetição automática: uma consulta que falha não pode ser refeita
     // sozinha (algumas chamam a IA). As telas oferecem "Tentar de novo".
-    ProviderScope(retry: (_, _) => null, child: const App()),
+    ProviderScope(
+      retry: (_, _) => null,
+      overrides: [temaInicialProvider.overrideWithValue(temaInicial)],
+      child: const App(),
+    ),
   );
 }
 
@@ -39,6 +45,7 @@ class App extends ConsumerWidget {
       scaffoldMessengerKey: chaveMensagens,
       theme: tema(Brightness.light),
       darkTheme: tema(Brightness.dark),
+      themeMode: ref.watch(temaProvider),
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

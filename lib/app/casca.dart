@@ -9,6 +9,7 @@ import '../core/sessao/modelos.dart';
 import '../core/sessao/sessao.dart';
 import '../widgets/barra_pilula.dart';
 import '../widgets/estados.dart';
+import 'preferencia_tema.dart';
 import 'tema.dart';
 
 const _destinos = <DestinoBarra>[
@@ -119,7 +120,7 @@ class Casca extends StatelessWidget {
 bool get _ehAndroid =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-/// Aba "Mais": conta, administração (só para admin) e sair.
+/// Aba "Mais": conta, tema, administração (só para admin) e sair.
 class MaisTela extends ConsumerWidget {
   const MaisTela({super.key});
 
@@ -175,6 +176,11 @@ class MaisTela extends ConsumerWidget {
             ),
           const Divider(),
           item(Icons.person_outline, 'Minha conta', '/conta', 'Trocar a senha'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text('Tema', style: tema.textTheme.labelLarge),
+          ),
+          const SeletorTema(),
           if (sessao.admin) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
