@@ -224,7 +224,15 @@ class _LeadTelaState extends ConsumerState<LeadTela> {
     final conversa = Column(
       children: [
         AvisoConexao(visivel: _semConexao),
-        Expanded(child: ConversaView(controle: _conversa)),
+        Expanded(
+          child: Consumer(
+            builder: (context, ref, _) => ConversaView(
+              controle: _conversa,
+              // Recados ao vendedor (spec 31): sem eles, a conversa segue.
+              recados: ref.watch(recadosProvider(widget.id)).value ?? const [],
+            ),
+          ),
+        ),
       ],
     );
     final metricas = _PainelMetricas(leadId: widget.id);

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api/api_exception.dart';
 import '../../core/api/cliente_api.dart';
 import '../../core/api/pagina.dart';
 import '../../core/sessao/sessao.dart';
@@ -20,6 +21,11 @@ final metricasLeadProvider = FutureProvider.autoDispose
     .family<MetricasLead, int>(
       (ref, id) => ref.watch(leadsRepoProvider).metricas(id),
     );
+
+/// Recados do gerente ao vendedor sobre o cliente (spec 31, etapa 3).
+final recadosProvider = FutureProvider.autoDispose.family<List<Recado>, int>(
+  (ref, id) => ref.watch(leadsRepoProvider).recados(id),
+);
 
 // RFC 3339 em UTC, sem fração de segundo.
 String _rfc3339(DateTime instante) =>
@@ -95,6 +101,36 @@ class LeadsRepo {
       corpo: {'pessoal': pessoal},
     );
     return Lead.deJson(mapa(resposta.data));
+  }
+
+  /// `GET /leads/{id}/recados`. Um backend sem a etapa 3 da spec 31 responde
+  /// 404: a conversa segue sem os recados.
+  Future<List<Recado>> recados(int id) async {
+    try {
+      final resposta = await _api.get('/leads/$id/recados');
+      return listaDeMapas(mapa(resposta.data)['itens'])
+          .map(Recado.deJson)
+          .toList();
+    } on ApiException catch (e) {
+      if (e.status == 404 && e.codigo != 'LEAD_NAO_ENCONTRADO') return const [];
+      rethrow;
+    }
+  }
+
+  /// `POST /leads/{id}/recados`: o gerente abriu o WhatsApp com o recado.
+  Future<Recado> registrarRecado(
+    int id, {
+    String texto = '',
+    int? esperaMin,
+  }) async {
+    final resposta = await _api.post(
+      '/leads/$id/recados',
+      corpo: {
+        if (texto.trim().isNotEmpty) 'texto': texto.trim(),
+        'espera_min': ?esperaMin,
+      },
+    );
+    return Recado.deJson(mapa(resposta.data));
   }
 
   /// `DELETE /leads/{id}` (admin): exclusão definitiva.

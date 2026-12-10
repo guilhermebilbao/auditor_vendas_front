@@ -7,16 +7,18 @@ import 'estados.dart';
 Future<void> abrirLink(BuildContext context, String url) =>
     abrirUri(context, Uri.parse(url), erro: 'Não foi possível abrir $url');
 
+/// Quem abre o endereço fora do app. Os testes trocam por um falso.
+@visibleForTesting
+Future<bool> Function(Uri uri) abridorDeLinks = (uri) =>
+    launchUrl(uri, mode: LaunchMode.externalApplication);
+
 /// Abre [uri] fora do app (navegador, WhatsApp). Se não abrir, mostra [erro].
 Future<bool> abrirUri(
   BuildContext context,
   Uri uri, {
   required String erro,
 }) async {
-  final abriu = await launchUrl(
-    uri,
-    mode: LaunchMode.externalApplication,
-  ).catchError((_) => false);
+  final abriu = await abridorDeLinks(uri).catchError((_) => false);
   if (!abriu && context.mounted) snack(context, erro);
   return abriu;
 }

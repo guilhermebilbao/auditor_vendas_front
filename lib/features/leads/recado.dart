@@ -5,6 +5,7 @@ import '../../core/formatos.dart';
 import '../../core/sessao/sessao.dart';
 import '../../widgets/abrir_link.dart';
 import '../../widgets/estados.dart';
+import 'leads_repo.dart';
 import 'modelos.dart';
 
 /// Recado do gerente ao vendedor pelo WhatsApp (spec 31).
@@ -155,12 +156,28 @@ class _FolhaRecadoState extends ConsumerState<FolhaRecado> {
   Future<void> _abrir() async {
     final uri = linkWhatsApp(widget.detalhe.vendedorWhatsapp, _mensagem());
     final navegador = Navigator.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     final abriu = await abrirUri(
       context,
       uri,
       erro: 'Não foi possível abrir o WhatsApp neste aparelho.',
     );
-    if (abriu) navegador.pop();
+    if (!abriu) return;
+    // Registro (etapa 3): "abriu o recado". O app não sabe se foi enviado.
+    // Falha no registro não atrapalha o recado, que já está no WhatsApp.
+    final id = widget.detalhe.lead.id;
+    navegador.pop();
+    await container
+        .read(leadsRepoProvider)
+        .registrarRecado(
+          id,
+          texto: _recado.text,
+          esperaMin: widget.detalhe.esperaUtilMin,
+        )
+        .then(
+          (_) => container.invalidate(recadosProvider(id)),
+          onError: (_) {},
+        );
   }
 
   @override

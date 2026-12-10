@@ -10,7 +10,9 @@ import '../../core/sessao/sessao.dart';
 import '../../widgets/barra_pilula.dart';
 import '../../widgets/estados.dart';
 import '../../widgets/navegacao.dart';
+import '../leads/leads_repo.dart';
 import '../leads/modelos.dart';
+import '../leads/recado.dart';
 import 'atuacao_repo.dart';
 import 'componentes.dart';
 import 'contador_icone.dart';
@@ -75,6 +77,20 @@ class _PainelTelaState extends ConsumerState<PainelTela> {
   );
 
   void _abrirLead(Lead lead) => context.push('/leads/${lead.id}');
+
+  /// Recado ao vendedor direto da fila (spec 31, etapa 3): busca o detalhe
+  /// (número do vendedor e espera em horário comercial) e abre a folha.
+  Future<void> _avisarVendedor(Lead lead) async {
+    try {
+      final detalhe = await ref.read(leadsRepoProvider).detalhe(lead.id);
+      if (!mounted) return;
+      detalhe.vendedorWhatsapp.isEmpty
+          ? await explicarSemWhatsapp(context, detalhe.lead.vendedorNome)
+          : await abrirRecado(context, detalhe);
+    } catch (e) {
+      if (mounted) snackErro(context, e);
+    }
+  }
 
   /// "Responder agora": rola até a fila; se ela estiver vazia no limite
   /// escolhido, abre a lista de todos os clientes sem resposta.
@@ -200,6 +216,7 @@ class _PainelTelaState extends ConsumerState<PainelTela> {
           leads: fila.itens,
           limite: _limiteEsquecidos,
           aoAbrir: _abrirLead,
+          aoAvisar: _avisarVendedor,
           aoVerTodos: fila.acabou
               ? null
               : () => context.go(

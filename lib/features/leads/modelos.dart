@@ -366,3 +366,38 @@ class FiltrosLeads {
     pessoais,
   );
 }
+
+/// O gerente abriu o WhatsApp com um recado ao vendedor sobre o cliente
+/// (spec 31, etapa 3). O app não sabe se a mensagem foi enviada de fato.
+class Recado {
+  const Recado({
+    required this.id,
+    required this.usuarioNome,
+    required this.vendedorNome,
+    required this.criadoEm,
+    this.textoDigitado,
+    this.esperaMin,
+  });
+
+  final int id;
+  final String usuarioNome;
+  final String vendedorNome;
+  final DateTime criadoEm;
+
+  /// O recado digitado; nulo sem recado.
+  final String? textoDigitado;
+
+  /// Espera do cliente no momento, em horário comercial.
+  final int? esperaMin;
+
+  factory Recado.deJson(Map<String, dynamic> j) => Recado(
+    id: inteiro(j['id']) ?? 0,
+    usuarioNome: texto(j['usuario_nome']),
+    vendedorNome: texto(j['vendedor_nome']),
+    criadoEm: data(j['criado_em']) ?? DateTime.fromMillisecondsSinceEpoch(0),
+    textoDigitado: (j['texto'] as String?)?.trim().isEmpty ?? true
+        ? null
+        : (j['texto'] as String).trim(),
+    esperaMin: inteiro(j['espera_min']),
+  );
+}

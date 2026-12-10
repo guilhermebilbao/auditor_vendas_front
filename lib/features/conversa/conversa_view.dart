@@ -7,9 +7,17 @@ import 'conversa_controller.dart';
 
 /// Conversa somente leitura: o painel não envia mensagens (F03, item 12).
 class ConversaView extends StatefulWidget {
-  const ConversaView({super.key, required this.controle});
+  const ConversaView({
+    super.key,
+    required this.controle,
+    this.recados = const [],
+  });
 
   final ConversaController controle;
+
+  /// Recados do gerente ao vendedor (spec 31, etapa 3), mostrados na linha do
+  /// tempo como marcadores, entre as mensagens.
+  final List<Recado> recados;
 
   @override
   State<ConversaView> createState() => _ConversaViewState();
@@ -69,22 +77,28 @@ class _ConversaViewState extends State<ConversaView> {
           );
         }
 
-        // Do fim para o começo: mensagens, separadores de dia e, no topo, o
-        // marcador de início (ou o carregamento do histórico).
+        // Do fim para o começo: mensagens, recados, separadores de dia e, no
+        // topo, o marcador de início (ou o carregamento do histórico).
         final conversa = organizarConversa(c.mensagens);
-        final visiveis = conversa.mensagens;
+        final linha = linhaDoTempo(
+          conversa.mensagens,
+          widget.recados,
+          completa: c.chegouAoInicio,
+        );
         final itens = <Widget>[];
-        for (var i = visiveis.length - 1; i >= 0; i--) {
-          final m = visiveis[i];
+        for (var i = linha.length - 1; i >= 0; i--) {
+          final e = linha[i];
+          final m = e.mensagem;
           itens.add(
-            m.reacao
+            m == null
+                ? MarcadorRecado(e.recado!)
+                : m.reacao
                 ? _ReacaoAvulsa(m)
                 : BalaoMensagem(m, reacoes: conversa.reacoes[m.id] ?? const []),
           );
-          final anterior = i > 0 ? visiveis[i - 1] : null;
-          if (anterior == null ||
-              !mesmoDiaNaLoja(anterior.enviadaEm, m.enviadaEm)) {
-            itens.add(_SeparadorDia(formatarDia(m.enviadaEm)));
+          final anterior = i > 0 ? linha[i - 1] : null;
+          if (anterior == null || !mesmoDiaNaLoja(anterior.em, e.em)) {
+            itens.add(_SeparadorDia(formatarDia(e.em)));
           }
         }
         itens.add(
@@ -166,6 +180,104 @@ ConversaOrganizada organizarConversa(List<Mensagem> todas) {
     reacoes.putIfAbsent(r.reageA!, () => []).add(r);
   }
   return (mensagens: mensagens, reacoes: reacoes);
+}
+
+/// Um item da linha do tempo da conversa: uma mensagem ou um recado.
+typedef ItemConversa = ({DateTime em, Mensagem? mensagem, Recado? recado});
+
+/// Junta as mensagens e os recados em ordem de horário. Enquanto o histórico
+/// não chegou ao início ([completa] falso), recados mais antigos que a
+/// primeira mensagem carregada ficam de fora: aparecem ao rolar para cima.
+List<ItemConversa> linhaDoTempo(
+  List<Mensagem> mensagens,
+  List<Recado> recados, {
+  required bool completa,
+}) {
+  final itens = <ItemConversa>[
+    for (final m in mensagens) (em: m.enviadaEm, mensagem: m, recado: null),
+  ];
+  final inicio = mensagens.isEmpty ? null : mensagens.first.enviadaEm;
+  for (final r in recados) {
+    if (!completa && inicio != null && r.criadoEm.isBefore(inicio)) continue;
+    itens.add((em: r.criadoEm, mensagem: null, recado: r));
+  }
+  // Estável: mensagens com o mesmo horário mantêm a ordem do backend.
+  return mergeSortEstavel(itens, (a, b) => a.em.compareTo(b.em));
+}
+
+List<T> mergeSortEstavel<T>(List<T> lista, int Function(T, T) comparar) {
+  final indices = List.generate(lista.length, (i) => i);
+  indices.sort((a, b) {
+    final c = comparar(lista[a], lista[b]);
+    return c != 0 ? c : a.compareTo(b);
+  });
+  return [for (final i in indices) lista[i]];
+}
+
+/// "Marcos avisou o Rafael às 14:32", com o recado embaixo (spec 31).
+class MarcadorRecado extends StatelessWidget {
+  const MarcadorRecado(this.recado, {super.key});
+
+  final Recado recado;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final quem = primeiroNomeDe(recado.usuarioNome);
+    final vendedor = primeiroNomeDe(recado.vendedorNome);
+    final texto = recado.textoDigitado;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 24),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: corAlerta.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: corAlerta.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.campaign, size: 14, color: corAlerta),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      '$quem avisou $vendedor às '
+                      '${formatarHora(recado.criadoEm)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: corAlerta,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (texto != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  '“$texto”',
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: tema.textTheme.bodySmall,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String primeiroNomeDe(String nome) {
+  final limpo = nome.trim();
+  return limpo.isEmpty ? 'O gerente' : limpo.split(RegExp(r'\s+')).first;
 }
 
 /// Reação a uma mensagem que não está carregada (ex.: anterior à conexão).

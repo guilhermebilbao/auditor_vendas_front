@@ -401,6 +401,24 @@ ResponseBody _responder(RequestOptions r) {
       'espera_util_min': 42,
       'sla_resposta_min': 15,
     };
+  } else if (p.endsWith('/recados')) {
+    // Recado ao vendedor (spec 31, etapa 3): marcador no fim da conversa.
+    corpo = {
+      'itens': [
+        {
+          'id': 1,
+          'usuario_id': 1,
+          'usuario_nome': 'Marcos Ferreira',
+          'vendedor_id': 1,
+          'vendedor_nome': 'Rafael Lima',
+          'texto':
+              'Ele quer fechar até o fim do mês: mande a proposta com a troca.',
+          'espera_min': 7,
+          'criado_em': _ha(const Duration(minutes: 5)),
+        },
+      ],
+      'proximo_cursor': null,
+    };
   } else if (p.endsWith('/mensagens')) {
     corpo = {'itens': _conversa, 'proximo_cursor': null, 'ultimo_cursor': null};
   } else if (p.endsWith('/auditorias')) {
@@ -520,6 +538,15 @@ void main() {
       );
       await _esperar(tester, 40);
       await _foto(tester, 'painel');
+
+      // Fila "Sem resposta há mais de", com o recado ao vendedor (spec 31).
+      await tester.scrollUntilVisible(
+        find.byTooltip('Avisar o vendedor sobre Ricardo Almeida'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+      await _foto(tester, 'painel-fila');
 
       await tester.tap(find.text('Leads').last);
       await _esperar(tester);

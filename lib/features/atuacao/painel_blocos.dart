@@ -850,11 +850,15 @@ class ListaEsquecidos extends StatelessWidget {
     required this.limite,
     required this.aoAbrir,
     this.aoVerTodos,
+    this.aoAvisar,
   });
 
   final List<Lead> leads;
   final String limite;
   final ValueChanged<Lead> aoAbrir;
+
+  /// Recado ao vendedor pelo WhatsApp do gerente (spec 31, etapa 3).
+  final ValueChanged<Lead>? aoAvisar;
 
   /// Mostra "Ver todos" quando a fila tem mais que o que veio.
   final VoidCallback? aoVerTodos;
@@ -889,7 +893,13 @@ class ListaEsquecidos extends StatelessWidget {
       for (final lead in doGrupo) {
         filhos
           ..add(Divider(height: 1, color: c.divisoria))
-          ..add(_LinhaCliente(lead: lead, aoAbrir: () => aoAbrir(lead)));
+          ..add(
+            _LinhaCliente(
+              lead: lead,
+              aoAbrir: () => aoAbrir(lead),
+              aoAvisar: aoAvisar == null ? null : () => aoAvisar!(lead),
+            ),
+          );
       }
     }
     if (aoVerTodos != null) {
@@ -965,10 +975,15 @@ class _CabecalhoGrupo extends StatelessWidget {
 }
 
 class _LinhaCliente extends StatelessWidget {
-  const _LinhaCliente({required this.lead, required this.aoAbrir});
+  const _LinhaCliente({
+    required this.lead,
+    required this.aoAbrir,
+    this.aoAvisar,
+  });
 
   final Lead lead;
   final VoidCallback aoAbrir;
+  final VoidCallback? aoAvisar;
 
   @override
   Widget build(BuildContext context) {
@@ -982,6 +997,12 @@ class _LinhaCliente extends StatelessWidget {
     final critico =
         instante != null &&
         DateTime.now().difference(instante) >= const Duration(hours: 24);
+    final chip = _ChipEspera(
+      texto: formatarRelativo(instante),
+      cor: critico ? c.critico : c.atencao,
+      fundo: critico ? c.criticoFundo : c.atencaoFundo,
+    );
+    final letraGrande = MediaQuery.textScalerOf(context).scale(10) > 13;
 
     return InkWell(
       onTap: aoAbrir,
@@ -1014,12 +1035,22 @@ class _LinhaCliente extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            _ChipEspera(
-              texto: formatarRelativo(instante),
-              cor: critico ? c.critico : c.atencao,
-              fundo: critico ? c.criticoFundo : c.atencaoFundo,
-            ),
-            const SizedBox(width: 10),
+            // Com letra grande, o selo encolhe em vez de estourar a linha.
+            if (letraGrande)
+              Flexible(
+                child: FittedBox(fit: BoxFit.scaleDown, child: chip),
+              )
+            else
+              chip,
+            const SizedBox(width: 6),
+            if (aoAvisar != null)
+              IconButton(
+                onPressed: aoAvisar,
+                tooltip: 'Avisar o vendedor sobre $titulo',
+                color: c.atencao,
+                icon: const Icon(Icons.campaign_outlined, size: 22),
+              ),
+            const SizedBox(width: 4),
             SizedBox.square(
               dimension: Medidas.alvoToque,
               child: IconButton(

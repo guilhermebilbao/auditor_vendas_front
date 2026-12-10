@@ -3,6 +3,8 @@ import 'package:auditor_vendas_front/core/sessao/armazenamento_token.dart';
 import 'package:auditor_vendas_front/core/sessao/sessao.dart';
 import 'package:auditor_vendas_front/features/leads/modelos.dart';
 import 'package:auditor_vendas_front/features/leads/recado.dart';
+import 'package:auditor_vendas_front/widgets/abrir_link.dart';
+import 'package:auditor_vendas_front/features/conversa/conversa_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,6 +95,7 @@ void main() {
   group('folha do recado', () {
     late AdaptadorFalso adaptador;
     Map<String, dynamic>? corpoPatch;
+    Map<String, dynamic>? corpoRecado;
 
     Future<void> abrir(
       WidgetTester tester,
@@ -114,6 +117,15 @@ void main() {
         'recado_assinatura': assinatura,
       };
       adaptador = AdaptadorFalso((req) {
+        if (req.method == 'POST' && req.uri.path.endsWith('/recados')) {
+          corpoRecado = req.data as Map<String, dynamic>;
+          return respostaJson(201, {
+            'id': 1,
+            'usuario_nome': 'Marcos Ferreira',
+            'vendedor_nome': 'Rafael Lima',
+            'criado_em': '2026-12-09T14:32:00-03:00',
+          });
+        }
         if (req.method == 'PATCH' && req.uri.path.endsWith('/me')) {
           corpoPatch = req.data as Map<String, dynamic>;
           return respostaJson(200, {
@@ -218,6 +230,95 @@ void main() {
       await tocarBotao(tester);
       expect(find.textContaining('tela Vendedores'), findsOneWidget);
       expect(find.text('Abrir no WhatsApp'), findsNothing);
+    });
+
+    testWidgets('abrir o WhatsApp registra o recado (etapa 3)', (tester) async {
+      final abertos = <String>[];
+      final original = abridorDeLinks;
+      abridorDeLinks = (uri) async {
+        abertos.add(uri.toString());
+        return true;
+      };
+      addTearDown(() => abridorDeLinks = original);
+      corpoRecado = null;
+      await abrir(tester, _detalhe(espera: 42), telefone: '5548988887777');
+      await tocarBotao(tester);
+      await tester.tap(find.text('Ligue para ele.'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Abrir no WhatsApp'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abrir no WhatsApp'));
+      await tester.pumpAndSettle();
+
+      expect(abertos, hasLength(1));
+      expect(Uri.parse(abertos.single).path, '/5548999990000');
+      expect(corpoRecado, {'texto': 'Ligue para ele.', 'espera_min': 42});
+      expect(find.text('Avisar Rafael'), findsNothing); // a folha fechou
+    });
+  });
+
+  group('recados na conversa (etapa 3)', () {
+    Mensagem msg(int id, String em) => Mensagem.deJson({
+      'id': id,
+      'autor': 'lead',
+      'tipo': 'texto',
+      'conteudo': 'm$id',
+      'enviada_em': em,
+    });
+    Recado recado(int id, String em, {String? texto}) => Recado.deJson({
+      'id': id,
+      'usuario_nome': 'Marcos Ferreira',
+      'vendedor_nome': 'Rafael Lima',
+      'texto': texto,
+      'criado_em': em,
+    });
+
+    test('recado entra na ordem do horário', () {
+      final linha = linhaDoTempo(
+        [
+          msg(1, '2026-12-09T10:00:00-03:00'),
+          msg(2, '2026-12-09T11:00:00-03:00'),
+        ],
+        [recado(9, '2026-12-09T10:30:00-03:00')],
+        completa: true,
+      );
+      expect(
+        [for (final e in linha) e.mensagem?.id ?? -e.recado!.id],
+        [1, -9, 2],
+      );
+    });
+
+    test('recado anterior ao histórico carregado espera a rolagem', () {
+      final mensagens = [msg(5, '2026-12-09T10:00:00-03:00')];
+      final antigos = [recado(9, '2026-12-08T09:00:00-03:00')];
+      expect(linhaDoTempo(mensagens, antigos, completa: false), hasLength(1));
+      expect(linhaDoTempo(mensagens, antigos, completa: true), hasLength(2));
+    });
+
+    test('recado sem texto e com texto em branco', () {
+      expect(recado(1, '2026-12-09T10:00:00-03:00').textoDigitado, isNull);
+      expect(
+        recado(1, '2026-12-09T10:00:00-03:00', texto: '  ').textoDigitado,
+        isNull,
+      );
+    });
+
+    testWidgets('marcador mostra quem avisou, o horário e o recado', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          MarcadorRecado(
+            recado(
+              1,
+              '2026-12-09T14:32:00-03:00',
+              texto: 'Ofereça um test drive.',
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Marcos avisou Rafael às 14:32'), findsOneWidget);
+      expect(find.text('“Ofereça um test drive.”'), findsOneWidget);
     });
   });
 }
