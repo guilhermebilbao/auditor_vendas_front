@@ -122,6 +122,17 @@ class SessaoNotifier extends Notifier<EstadoSessao> {
     );
   }
 
+  /// `PATCH /me`: o WhatsApp do próprio usuário (spec 31). Vazio tira.
+  Future<void> salvarTelefone(String telefone) async {
+    final resposta = await _api.patch('/me', corpo: {'telefone': telefone});
+    if (!state.logado) return;
+    state = EstadoSessao(
+      StatusSessao.logado,
+      usuario: Usuario.deJson(mapa(resposta.data)),
+      loja: state.loja,
+    );
+  }
+
   Future<void> trocarSenha(String atual, String nova) => _api.patch(
     '/me/senha',
     corpo: {'senha_atual': atual, 'senha_nova': nova},

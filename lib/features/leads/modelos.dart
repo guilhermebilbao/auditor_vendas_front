@@ -46,6 +46,10 @@ class Lead {
   /// Só sai tirando a etiqueta no WhatsApp: o app não desmarca.
   bool get pessoalPorEtiqueta => pessoalOrigem == 'etiqueta';
 
+  /// O número é de alguém da equipe da loja (spec 31): só sai tirando o
+  /// telefone do perfil dessa pessoa.
+  bool get pessoalPorEquipe => pessoalOrigem == 'equipe';
+
   String get nome => nomeDoCliente(pushName, telefone);
 
   factory Lead.deJson(Map<String, dynamic> j) => Lead(
@@ -89,11 +93,27 @@ class LeadDetalhe {
     required this.lead,
     required this.outrosLeads,
     this.ultimaAuditoria,
+    this.vendedorWhatsapp = '',
+    this.esperaUtilMin,
+    this.slaRespostaMin = 15,
   });
 
   final Lead lead;
   final ResumoAuditoria? ultimaAuditoria;
   final List<OutroLead> outrosLeads;
+
+  /// Recado ao vendedor (spec 31): o número de trabalho dele, só dígitos com
+  /// DDI; vazio se o WhatsApp ainda não foi conectado.
+  final String vendedorWhatsapp;
+
+  /// Há quantos minutos o cliente espera, em horário comercial; nulo se não
+  /// está esperando.
+  final int? esperaUtilMin;
+  final int slaRespostaMin;
+
+  /// O cliente espera além do SLA da loja: o botão do recado fica em destaque.
+  bool get esperaAlemDoSla =>
+      esperaUtilMin != null && esperaUtilMin! >= slaRespostaMin;
 
   factory LeadDetalhe.deJson(Map<String, dynamic> j) => LeadDetalhe(
     lead: Lead.deJson(j),
@@ -103,6 +123,9 @@ class LeadDetalhe {
     outrosLeads: listaDeMapas(j['outros_leads_mesmo_contato'])
         .map(OutroLead.deJson)
         .toList(),
+    vendedorWhatsapp: texto(j['vendedor_whatsapp']),
+    esperaUtilMin: inteiro(j['espera_util_min']),
+    slaRespostaMin: inteiro(j['sla_resposta_min']) ?? 15,
   );
 }
 

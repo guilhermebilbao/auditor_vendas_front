@@ -63,6 +63,7 @@ class _LojaTelaState extends ConsumerState<LojaTela> {
   );
   bool _boasVindasAtiva = false;
   bool _boasVindasDisponivel = false;
+  bool _recadoAssinatura = true;
   Map<String, List<List<String>>> _horario = {};
   Map<String, double> _pesos = {};
   bool _carregado = false;
@@ -89,6 +90,7 @@ class _LojaTelaState extends ConsumerState<LojaTela> {
     _retencao.text = '${loja.retencaoMeses}';
     _boasVindasDisponivel = loja.boasVindasDisponivel;
     _boasVindasAtiva = loja.boasVindasAtiva;
+    _recadoAssinatura = loja.recadoAssinatura;
     _boasVindasTexto.text = loja.boasVindasTexto;
     _boasVindasEspera.text = '${loja.boasVindasEsperaSeg}';
     for (var i = 0; i < _boasVindasVariacoes.length; i++) {
@@ -167,6 +169,7 @@ class _LojaTelaState extends ConsumerState<LojaTela> {
                       if (c.text.trim().isNotEmpty) c.text.trim(),
                   ]
                 : null,
+            recadoAssinatura: _recadoAssinatura,
           );
       // A sessão guarda a loja: recarrega depois de salvar.
       await ref.read(sessaoProvider.notifier).recarregar();
@@ -232,6 +235,17 @@ class _LojaTelaState extends ConsumerState<LojaTela> {
                       validarEspera: (v) => _inteiro(v, 30, 600),
                     ),
                   ],
+                  const TituloSecao('Recado ao vendedor'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _recadoAssinatura,
+                    onChanged: (v) => setState(() => _recadoAssinatura = v),
+                    title: const Text('Assinar os recados'),
+                    subtitle: const Text(
+                      'Termina o recado ao vendedor com "— Nome, pelo '
+                      'EmplaKey".',
+                    ),
+                  ),
                   const TituloSecao('Peso dos critérios na nota'),
                   Text(
                     'Peso maior = o critério conta mais na nota geral. Vale '

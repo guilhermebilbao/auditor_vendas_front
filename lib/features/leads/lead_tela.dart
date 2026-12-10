@@ -17,6 +17,7 @@ import '../fipe/fipe_repo.dart';
 import '../fipe/painel_fipe.dart';
 import 'leads_repo.dart';
 import 'modelos.dart';
+import 'recado.dart';
 
 /// Lead: conversa, métricas e auditorias (F03 e F04). No celular, em abas; no
 /// desktop, a conversa à esquerda e o painel à direita.
@@ -183,7 +184,7 @@ class _LeadTelaState extends ConsumerState<LeadTela> {
         _ => _excluir(detalhe),
       },
       itemBuilder: (context) => [
-        if (!lead.pessoalPorEtiqueta)
+        if (!lead.pessoalPorEtiqueta && !lead.pessoalPorEquipe)
           PopupMenuItem(
             value: 'pessoal',
             child: Text(
@@ -246,6 +247,8 @@ class _LeadTelaState extends ConsumerState<LeadTela> {
             ],
           ),
           actions: [
+            // Recado ao vendedor pelo WhatsApp do gerente (spec 31).
+            BotaoRecado(detalhe),
             // Admin e gerente, os papéis que entram no app (spec 25, decisão 2).
             IconButton(
               tooltip: 'Consultar FIPE',
@@ -327,7 +330,9 @@ class _ContatoPessoal extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'Contato pessoal do vendedor',
+          lead.pessoalPorEquipe
+              ? 'Contato da equipe da loja'
+              : 'Contato pessoal do vendedor',
           textAlign: TextAlign.center,
           style: tema.textTheme.titleMedium,
         ),
@@ -345,7 +350,15 @@ class _ContatoPessoal extends StatelessWidget {
           style: tema.textTheme.bodySmall,
         ),
         const SizedBox(height: 24),
-        if (lead.pessoalPorEtiqueta)
+        if (lead.pessoalPorEquipe)
+          Text(
+            'Este é o WhatsApp de alguém da equipe da loja, por exemplo um '
+            'recado do gerente. Para virar um contato comum, tire o telefone '
+            'do perfil dessa pessoa.',
+            textAlign: TextAlign.center,
+            style: tema.textTheme.bodySmall,
+          )
+        else if (lead.pessoalPorEtiqueta)
           Text(
             'Marcado como pessoal pela etiqueta no WhatsApp do vendedor. Para '
             'desmarcar, ele precisa tirar a etiqueta lá.',

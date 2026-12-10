@@ -5,6 +5,7 @@
 // As imagens saem em test_mocks/saida/.
 import 'dart:io';
 
+import 'package:auditor_vendas_front/features/leads/recado.dart';
 import 'package:auditor_vendas_front/core/api/cliente_api.dart';
 import 'package:auditor_vendas_front/core/sessao/armazenamento_token.dart';
 import 'package:auditor_vendas_front/core/sessao/sessao.dart';
@@ -40,6 +41,7 @@ Map<String, dynamic> _sessao() => {
   'usuario': {
     'id': 1,
     'nome': 'Marcos Ferreira',
+    'telefone': '5548988887777',
     'email': 'marcos@exemplo.com',
     'papel': 'admin',
     'ativo': true,
@@ -394,6 +396,10 @@ ResponseBody _responder(RequestOptions r) {
       ..._leads.first,
       'ultima_auditoria': _auditoria,
       'outros_leads_mesmo_contato': [],
+      // Recado ao vendedor (spec 31).
+      'vendedor_whatsapp': '5548999990000',
+      'espera_util_min': 42,
+      'sla_resposta_min': 15,
     };
   } else if (p.endsWith('/mensagens')) {
     corpo = {'itens': _conversa, 'proximo_cursor': null, 'ultimo_cursor': null};
@@ -522,6 +528,15 @@ void main() {
       await tester.tap(find.text('Ricardo Almeida').first);
       await _esperar(tester);
       await _foto(tester, 'conversa');
+
+      // Recado ao vendedor (spec 31).
+      await tester.tap(find.byType(BotaoRecado));
+      await _esperar(tester);
+      await tester.tap(find.text('Ofereça um test drive.'));
+      await _esperar(tester);
+      await _foto(tester, 'recado');
+      Navigator.of(tester.element(find.byType(FolhaRecado))).pop();
+      await _esperar(tester);
 
       await tester.tap(find.text('Auditorias').first);
       await _esperar(tester);

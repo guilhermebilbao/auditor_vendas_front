@@ -160,6 +160,7 @@ class AdminRepo {
     String? boasVindasTexto,
     int? boasVindasEsperaSeg,
     List<String>? boasVindasVariacoes,
+    bool? recadoAssinatura,
   }) async {
     final resposta = await _api.patch(
       '/loja',
@@ -173,6 +174,7 @@ class AdminRepo {
         'boas_vindas_texto': ?boasVindasTexto,
         'boas_vindas_espera_seg': ?boasVindasEsperaSeg,
         'boas_vindas_variacoes': ?boasVindasVariacoes,
+        'recado_assinatura': ?recadoAssinatura,
       },
     );
     return Loja.deJson(mapa(resposta.data));

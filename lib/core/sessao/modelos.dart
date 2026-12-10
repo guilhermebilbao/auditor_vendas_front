@@ -10,6 +10,7 @@ class Usuario {
     required this.ativo,
     required this.senhaDefinida,
     this.ultimoLoginEm,
+    this.telefone = '',
   });
 
   final int id;
@@ -22,6 +23,10 @@ class Usuario {
   final bool senhaDefinida;
   final DateTime? ultimoLoginEm;
 
+  /// WhatsApp do usuário (spec 31), só dígitos com DDI; vazio se não informou.
+  /// Esse número, no WhatsApp de um vendedor, não vira cliente.
+  final String telefone;
+
   bool get admin => papel == 'admin';
 
   factory Usuario.deJson(Map<String, dynamic> j) => Usuario(
@@ -32,6 +37,7 @@ class Usuario {
     ativo: j['ativo'] != false,
     senhaDefinida: j['senha_definida'] != false,
     ultimoLoginEm: data(j['ultimo_login_em']),
+    telefone: texto(j['telefone']),
   );
 }
 
@@ -69,6 +75,7 @@ class Loja {
     this.boasVindasVariacoes = const [],
     this.logoUrl,
     this.nomeCurtoInformado = '',
+    this.recadoAssinatura = true,
   });
 
   final String id;
@@ -110,6 +117,9 @@ class Loja {
   /// o Painel mostra as iniciais de [nome].
   final String? logoUrl;
   final String nomeCurtoInformado;
+
+  /// Assinatura "— Nome, pelo EmplaKey" no fim do recado ao vendedor (spec 31).
+  final bool recadoAssinatura;
 
   /// Nome curto da assinatura do rodapé ("Completta · by EmplaKey"); sem ele,
   /// o nome completo.
@@ -167,6 +177,8 @@ class Loja {
       boasVindasVariacoes: listaDeTextos(j['boas_vindas_variacoes']),
       logoUrl: texto(j['logo_url']).isEmpty ? null : texto(j['logo_url']),
       nomeCurtoInformado: texto(j['nome_curto']),
+      // Backend sem a spec 31 não manda: fica ligada, o padrão.
+      recadoAssinatura: j['recado_assinatura'] != false,
     );
   }
 }

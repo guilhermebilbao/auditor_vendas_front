@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/casca.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/erros.dart';
+import '../../core/formatos.dart';
 import '../../core/sessao/sessao.dart';
 import '../../widgets/estados.dart';
 import '../../widgets/navegacao.dart';
@@ -65,6 +66,19 @@ class _ContaTelaState extends ConsumerState<ContaTela> {
     }
   }
 
+  Future<void> _editarTelefone(String atual) async {
+    final novo = await showDialog<String>(
+      context: context,
+      builder: (_) => DialogoTelefone(atual: atual),
+    );
+    if (novo == null || !mounted) return;
+    await executarAcao(
+      context,
+      () => ref.read(sessaoProvider.notifier).salvarTelefone(novo),
+      sucesso: novo.isEmpty ? 'WhatsApp removido.' : 'WhatsApp salvo.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final sessao = ref.watch(sessaoProvider);
@@ -97,6 +111,18 @@ class _ContaTelaState extends ConsumerState<ContaTela> {
                 ListTile(
                   title: const Text('Loja'),
                   subtitle: Text(sessao.loja?.nome ?? ''),
+                ),
+                // Spec 31: o número de onde o usuário manda recados aos
+                // vendedores não vira cliente no WhatsApp deles.
+                ListTile(
+                  title: const Text('Meu WhatsApp'),
+                  subtitle: Text(
+                    (usuario?.telefone ?? '').isEmpty
+                        ? 'Não informado. Usado nos recados aos vendedores.'
+                        : formatarTelefone(usuario!.telefone),
+                  ),
+                  trailing: const Icon(Icons.edit_outlined),
+                  onTap: () => _editarTelefone(usuario?.telefone ?? ''),
                 ),
               ],
             ),
@@ -151,4 +177,72 @@ class _ContaTelaState extends ConsumerState<ContaTela> {
       ),
     );
   }
+}
+
+/// Edita o WhatsApp do usuário (spec 31). Devolve o texto digitado; vazio tira.
+class DialogoTelefone extends StatefulWidget {
+  const DialogoTelefone({super.key, required this.atual});
+
+  final String atual;
+
+  @override
+  State<DialogoTelefone> createState() => _DialogoTelefoneState();
+}
+
+class _DialogoTelefoneState extends State<DialogoTelefone> {
+  late final _controle = TextEditingController(
+    text: widget.atual.isEmpty ? '' : formatarTelefone(widget.atual),
+  );
+  String? _erro;
+
+  @override
+  void dispose() {
+    _controle.dispose();
+    super.dispose();
+  }
+
+  void _salvar() {
+    final digitos = _controle.text.replaceAll(RegExp(r'\D'), '');
+    if (digitos.isNotEmpty && digitos.length < 10) {
+      setState(() => _erro = 'Informe o DDD e o número.');
+      return;
+    }
+    Navigator.pop(context, digitos.isEmpty ? '' : _controle.text);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Meu WhatsApp'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'O número de onde você manda recados aos vendedores. Mensagens dele '
+          'no WhatsApp de um vendedor não viram cliente nem entram nas '
+          'métricas.',
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _controle,
+          autofocus: true,
+          keyboardType: TextInputType.phone,
+          onSubmitted: (_) => _salvar(),
+          decoration: InputDecoration(
+            labelText: 'DDD e número',
+            hintText: '(48) 99999-1234',
+            helperText: 'Deixe em branco para tirar.',
+            errorText: _erro,
+          ),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(onPressed: _salvar, child: const Text('Salvar')),
+    ],
+  );
 }

@@ -53,6 +53,9 @@ String mensagemDoErro(Object erro) {
     case 'PESSOAL_POR_ETIQUETA':
       return 'Marcado como pessoal pela etiqueta no WhatsApp do vendedor. Para '
           'desmarcar, ele precisa tirar a etiqueta lá.';
+    case 'PESSOAL_POR_EQUIPE':
+      return 'Este é o WhatsApp de alguém da equipe da loja. Para virar um '
+          'contato comum, tire o telefone do perfil dessa pessoa.';
     case 'VENDEDOR_NAO_ENCONTRADO':
     case 'INSTANCIA_NAO_ENCONTRADA':
     case 'AUDITORIA_NAO_ENCONTRADA':
