@@ -1,4 +1,5 @@
 import 'api/api_exception.dart';
+import 'config.dart';
 import 'formatos.dart';
 
 /// Mensagem ao usuário a partir do código da API (tabela da F07).
@@ -92,8 +93,10 @@ String mensagemDoErro(Object erro) {
           'A assinatura está suspensa: os dados estão disponíveis só para '
               'consulta.',
         'em_revisao' => 'Sua loja está em análise.',
+        'trial_encerrado' when !vendaNoApp => 'O teste grátis terminou.',
         'trial_encerrado' =>
           'O teste grátis terminou. Conclua a assinatura para continuar.',
+        _ when !vendaNoApp => 'A loja ainda não foi liberada.',
         _ => 'A loja ainda não foi liberada: falta confirmar o pagamento.',
       };
     case 'COTA_TRIAL_ESGOTADA':

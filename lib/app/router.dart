@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/config.dart';
 import '../core/sessao/sessao.dart';
 import '../features/admin/loja_tela.dart';
 import '../features/admin/usuarios_tela.dart';
@@ -24,6 +25,9 @@ import '../widgets/navegacao.dart';
 import 'casca.dart';
 
 final chaveMensagens = GlobalKey<ScaffoldMessengerState>();
+
+/// Rotas do autocadastro, que não existem no iOS ([vendaNoApp]).
+const _rotasDoCadastro = {'/cadastro', '/confirmar-cadastro'};
 
 const _rotasPublicas = {
   '/login',
@@ -50,6 +54,9 @@ final roteadorProvider = Provider<GoRouter>((ref) {
         return null;
       }
       final caminho = state.uri.path;
+      if (!vendaNoApp && _rotasDoCadastro.contains(caminho)) {
+        return sessao.logado ? '/' : '/login';
+      }
 
       if (!sessao.logado) {
         if (_rotasPublicas.contains(caminho)) return null;

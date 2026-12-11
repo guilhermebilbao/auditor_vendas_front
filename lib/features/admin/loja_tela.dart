@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config.dart';
 import '../../core/formatos.dart';
 import '../../core/sessao/modelos.dart';
 import '../../core/sessao/sessao.dart';
@@ -589,10 +590,11 @@ class _SecaoAssinatura extends ConsumerWidget {
                 ].join('\n'),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: BotaoLinkPagamento(rotulo: 'Quero assinar'),
-            ),
+            if (vendaNoApp)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: BotaoLinkPagamento(rotulo: 'Quero assinar'),
+              ),
           ],
           ListTile(
             leading: const Icon(Icons.event_outlined),

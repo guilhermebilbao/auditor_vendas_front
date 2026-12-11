@@ -1,5 +1,6 @@
 import 'package:auditor_vendas_front/core/api/api_exception.dart';
 import 'package:auditor_vendas_front/core/api/cliente_api.dart';
+import 'package:auditor_vendas_front/app/router.dart';
 import 'package:auditor_vendas_front/core/documento.dart';
 import 'package:auditor_vendas_front/core/erros.dart';
 import 'package:auditor_vendas_front/core/sessao/armazenamento_token.dart';
@@ -8,11 +9,13 @@ import 'package:auditor_vendas_front/core/sessao/sessao.dart';
 import 'package:auditor_vendas_front/features/assinatura/assinatura_repo.dart';
 import 'package:auditor_vendas_front/features/assinatura/loja_inativa_tela.dart';
 import 'package:auditor_vendas_front/features/auth/cadastro_tela.dart';
+import 'package:auditor_vendas_front/features/auth/login_tela.dart';
 import 'package:auditor_vendas_front/main.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../apoio.dart';
 
@@ -335,6 +338,89 @@ void main() {
       );
       expect(find.text('Pagamento pendente'), findsNothing);
     });
+  });
+
+  // Decisão de 2026-12-09: no iPhone não há autocadastro nem cobrança.
+  group('iOS sem autocadastro nem cobrança', () {
+    final soIos = TargetPlatformVariant.only(TargetPlatform.iOS);
+
+    Future<GoRouter> abrirApp(
+      WidgetTester tester, [
+      Map<String, dynamic>? sessao,
+    ]) async {
+      final api = ClienteApi(
+        armazenamento: ArmazenamentoMemoria(sessao == null ? null : 'r-0'),
+        urlBase: 'http://teste',
+        adaptador: AdaptadorFalso(
+          (req) => req.uri.path.endsWith('/assinatura')
+              ? respostaJson(200, {
+                  'estado': 'trial',
+                  'trial_ate': '2099-01-01',
+                  'plano': {'nome': 'Padrão', 'max_instancias': 10},
+                })
+              : respostaJson(200, sessao ?? {}),
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clienteApiProvider.overrideWithValue(api)],
+          child: const App(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return ProviderScope.containerOf(tester.element(find.byType(App)))
+          .read(roteadorProvider);
+    }
+
+    testWidgets('login sem "Criar conta" e rotas do cadastro fechadas', (
+      tester,
+    ) async {
+      final roteador = await abrirApp(tester);
+      expect(find.byType(LoginTela), findsOneWidget);
+      expect(find.text('Criar conta para a minha loja'), findsNothing);
+
+      for (final rota in ['/cadastro', '/confirmar-cadastro?token=x']) {
+        roteador.go(rota);
+        await tester.pumpAndSettle();
+        expect(find.byType(CadastroTela), findsNothing);
+        expect(find.byType(ConfirmarCadastroTela), findsNothing);
+        expect(find.byType(LoginTela), findsOneWidget);
+      }
+    }, variant: soIos);
+
+    testWidgets('trial encerrado não manda assinar nem pagar', (tester) async {
+      await abrirApp(tester, _sessaoNoEstado('trial_encerrado'));
+      expect(find.text('Seu teste grátis terminou'), findsOneWidget);
+      expect(
+        find.text('Fale com o administrador da loja ou com o suporte.'),
+        findsOneWidget,
+      );
+      expect(find.text('Quero assinar'), findsNothing);
+      expect(find.text('Atualizar'), findsOneWidget);
+      expect(find.text('Já paguei: atualizar'), findsNothing);
+    }, variant: soIos);
+
+    testWidgets('aguardando pagamento não oferece o link', (tester) async {
+      await abrirApp(tester, _sessaoNoEstado('aguardando_pagamento'));
+      expect(find.text('Pagamento pendente'), findsNothing);
+      expect(find.text('Reenviar link de pagamento'), findsNothing);
+    }, variant: soIos);
+
+    testWidgets('em teste grátis, a loja não mostra "Quero assinar"', (
+      tester,
+    ) async {
+      final roteador = await abrirApp(
+        tester,
+        _sessaoNoEstado('trial', trialAte: '2099-01-01'),
+      );
+      roteador.go('/mais');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Toque para assinar'), findsNothing);
+      roteador.push('/admin/loja');
+      await tester.pumpAndSettle();
+      expect(find.text('Limites do teste grátis'), findsOneWidget);
+      expect(find.text('Quero assinar'), findsNothing);
+    }, variant: soIos);
   });
 
   testWidgets('cadastro: valida os campos e exige o aceite', (tester) async {

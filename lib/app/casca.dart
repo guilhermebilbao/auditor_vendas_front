@@ -172,7 +172,7 @@ class MaisTela extends ConsumerWidget {
               title: Text(textoDiasDeTrial(trialAte)),
               subtitle: Text(
                 'Até ${formatarData(trialAte)}'
-                '${sessao.admin ? ' · Toque para assinar' : ''}',
+                '${sessao.admin && vendaNoApp ? ' · Toque para assinar' : ''}',
               ),
               trailing: sessao.admin ? const Icon(Icons.chevron_right) : null,
               onTap: sessao.admin ? () => context.push('/admin/loja') : null,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config.dart';
 import '../../core/erros.dart';
 import '../../core/sessao/sessao.dart';
 import '../../widgets/logo.dart';
@@ -168,11 +169,13 @@ class _LoginTelaState extends ConsumerState<LoginTela> {
           onPressed: _abrirLink,
           child: const Text('Recebi um link por e-mail'),
         ),
-        const Divider(height: 32),
-        OutlinedButton(
-          onPressed: () => context.push('/cadastro'),
-          child: const Text('Criar conta para a minha loja'),
-        ),
+        if (vendaNoApp) ...[
+          const Divider(height: 32),
+          OutlinedButton(
+            onPressed: () => context.push('/cadastro'),
+            child: const Text('Criar conta para a minha loja'),
+          ),
+        ],
       ],
     );
   }

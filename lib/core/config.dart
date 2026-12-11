@@ -33,3 +33,10 @@ const versaoTermos = String.fromEnvironment(
   'VERSAO_TERMOS',
   defaultValue: '2026-11',
 );
+
+/// Cadastro de loja e cobrança dentro do app. No iOS ficam de fora (decisão de
+/// 2026-12-09): o app de iPhone é só para lojas que já são clientes, então não
+/// cria conta (regra 5.1.1(v) da Apple) nem leva o usuário a pagar fora da
+/// Apple (regra 3.1.1). Sem botão de assinar, sem link de pagamento e sem
+/// textos que mandem pagar; o Android e o site seguem iguais.
+bool get vendaNoApp => kIsWeb || defaultTargetPlatform != TargetPlatform.iOS;

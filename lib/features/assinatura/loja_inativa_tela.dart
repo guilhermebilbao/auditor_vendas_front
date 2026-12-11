@@ -3,17 +3,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/casca.dart';
+import '../../core/config.dart';
 import '../../core/sessao/modelos.dart';
 import '../../core/sessao/sessao.dart';
 import '../../widgets/estados.dart';
 import '../auth/login_tela.dart';
 import 'assinatura_repo.dart';
 
-/// O que dizer em cada estado (tabelas de estados das specs 19 e 20).
+/// O que dizer em cada estado (tabelas de estados das specs 19 e 20). No iOS
+/// ([vendaNoApp] falso), nenhum texto fala em pagar ou assinar.
 (String titulo, String texto) textoDoEstado(
   String estado, {
   String? motivoSuspensao,
 }) => switch (estado) {
+  EstadoLoja.aguardandoPagamento ||
+  EstadoLoja.trialEncerrado when !vendaNoApp => (
+    estado == EstadoLoja.trialEncerrado
+        ? 'Seu teste grátis terminou'
+        : 'Loja ainda não liberada',
+    'Fale com o administrador da loja ou com o suporte.',
+  ),
   EstadoLoja.aguardandoPagamento => (
     'Pagamento pendente',
     'Enviamos o link de pagamento para o seu e-mail. Assim que o pagamento '
@@ -37,6 +46,7 @@ import 'assinatura_repo.dart';
 };
 
 String _motivo(String? motivoSuspensao) => switch (motivoSuspensao) {
+  _ when !vendaNoApp => 'Fale com o suporte para reativar a loja.',
   'inadimplencia' =>
     'O pagamento está em atraso. Pague pelo link enviado por e-mail para '
         'liberar a loja.',
@@ -68,7 +78,12 @@ class _LojaInativaTelaState extends ConsumerState<LojaInativaTela> {
     if (!mounted) return;
     setState(() => _atualizando = false);
     if (ok && ref.read(sessaoProvider).loja?.bloqueada == true) {
-      snack(context, 'O pagamento ainda não foi confirmado.');
+      snack(
+        context,
+        vendaNoApp
+            ? 'O pagamento ainda não foi confirmado.'
+            : 'A loja ainda não foi liberada.',
+      );
     }
   }
 
@@ -93,7 +108,7 @@ class _LojaInativaTelaState extends ConsumerState<LojaInativaTela> {
         Text(loja.nome, style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
         Text(texto),
-        if (pagamentoPendente && !sessao.admin) ...[
+        if (pagamentoPendente && !sessao.admin && vendaNoApp) ...[
           const SizedBox(height: 8),
           Text(
             trialEncerrado
@@ -103,7 +118,7 @@ class _LojaInativaTelaState extends ConsumerState<LojaInativaTela> {
           ),
         ],
         const SizedBox(height: 24),
-        if (pagamentoPendente && sessao.admin) ...[
+        if (pagamentoPendente && sessao.admin && vendaNoApp) ...[
           BotaoLinkPagamento(
             rotulo: trialEncerrado
                 ? 'Quero assinar'
@@ -119,7 +134,13 @@ class _LojaInativaTelaState extends ConsumerState<LojaInativaTela> {
         else
           FilledButton(
             onPressed: _atualizando ? null : _atualizar,
-            child: Text(_atualizando ? 'Verificando…' : 'Já paguei: atualizar'),
+            child: Text(
+              _atualizando
+                  ? 'Verificando…'
+                  : vendaNoApp
+                  ? 'Já paguei: atualizar'
+                  : 'Atualizar',
+            ),
           ),
         const SizedBox(height: 8),
         TextButton(
