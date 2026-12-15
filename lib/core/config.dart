@@ -2,15 +2,33 @@ import 'package:flutter/foundation.dart';
 
 const _apiUrlDefinida = String.fromEnvironment('API_URL');
 
+/// Backend de produção. É o padrão do build de release sem `API_URL`, para
+/// que um APK ou build de iOS esquecido sem o `--dart-define` não saia
+/// apontando para `localhost` (o app instalaria e não conectaria).
+const apiUrlProducao = 'https://www.emplakey.com';
+
 /// URL do backend (F01, item 1): `--dart-define=API_URL=https://api...`.
-/// Sem a variável, usa o backend local. No emulador Android, o `localhost`
-/// da máquina é `10.0.2.2`.
-String get apiUrl {
-  var url = _apiUrlDefinida;
+/// Sem a variável, o release usa [apiUrlProducao] e o debug usa o backend
+/// local. No emulador Android, o `localhost` da máquina é `10.0.2.2`.
+String get apiUrl => resolverApiUrl(
+  definida: _apiUrlDefinida,
+  release: kReleaseMode,
+  emuladorAndroid: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+);
+
+@visibleForTesting
+String resolverApiUrl({
+  required String definida,
+  required bool release,
+  required bool emuladorAndroid,
+}) {
+  var url = definida.trim();
   if (url.isEmpty) {
-    final emuladorAndroid =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-    url = emuladorAndroid ? 'http://10.0.2.2:8088' : 'http://localhost:8088';
+    if (release) {
+      url = apiUrlProducao;
+    } else {
+      url = emuladorAndroid ? 'http://10.0.2.2:8088' : 'http://localhost:8088';
+    }
   }
   return url.endsWith('/') ? url.substring(0, url.length - 1) : url;
 }

@@ -10,7 +10,9 @@ flutter run                                               # emulador Android: ba
 flutter run --dart-define=API_URL=http://192.168.0.10:8088   # celular na rede: IP da máquina do backend
 ```
 
-Sem `API_URL`, o app usa o backend local (`10.0.2.2:8088` no emulador Android, `localhost:8088` nos demais).
+Sem `API_URL`, o app em debug usa o backend local (`10.0.2.2:8088` no emulador Android, `localhost:8088` nos demais)
+e o build de release usa a produção (`https://www.emplakey.com`), para um release esquecido sem o `--dart-define`
+não sair apontando para `localhost`.
 
 Os links de convite, de senha e de cadastro abrem o app pelo esquema `auditorvendas://app/...`
 (`APP_PUBLIC_URL=auditorvendas://app` no `.env` do backend). Na tela de login também dá para colar o link
