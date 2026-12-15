@@ -32,11 +32,10 @@ class LeadTela extends ConsumerStatefulWidget {
 
 class _LeadTelaState extends ConsumerState<LeadTela> {
   // A conversa vive aqui, acima das abas: trocar de aba não reabre a conversa
-  // (cada abertura é registrada como leitura no backend).
-  late final _conversa = ConversaController(
-    ref.read(leadsRepoProvider),
-    widget.id,
-  );
+  // (cada abertura é registrada como leitura no backend). Criada no initState:
+  // preguiçosa, ela nasceria no dispose quando a conversa nunca abriu (contato
+  // pessoal, detalhe com erro) e o `ref` lá já não pode ser usado.
+  late final ConversaController _conversa;
   bool _semConexao = false;
 
   bool _visivel() => mounted && rotaNoTopo(context, '/leads/${widget.id}');
@@ -117,6 +116,12 @@ class _LeadTelaState extends ConsumerState<LeadTela> {
     if (!ok || !mounted) return;
     // A lista de onde o lead veio não deve mais mostrá-lo.
     context.canPop() ? context.pop('pessoal') : context.go('/leads');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _conversa = ConversaController(ref.read(leadsRepoProvider), widget.id);
   }
 
   @override
