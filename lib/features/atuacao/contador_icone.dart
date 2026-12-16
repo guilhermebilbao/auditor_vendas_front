@@ -17,6 +17,11 @@ import 'modelos.dart';
 /// a fila zera. Com o app fechado, uma tarefa periódica (a cada ~15 min, o
 /// mínimo do Android) consulta o servidor. A versão com push está na spec 30.
 ///
+/// No iOS o número no ícone (badge) é definido à parte: uma notificação local
+/// com `badgeNumber` e nenhuma apresentação (sem banner, sem lista, sem som)
+/// só troca o número. Não há consulta em segundo plano: o número acompanha o
+/// Painel com o app aberto e fica parado com o app fechado.
+///
 /// O número é o mesmo do cartão do Painel no período padrão (30 dias):
 /// `GET /metricas` sem período usa esse padrão no servidor.
 class ContadorIcone {
@@ -30,12 +35,20 @@ class ContadorIcone {
 
   static bool get _ehAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get _ehIos =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   static Future<void> _iniciar() async {
     if (_iniciado) return;
     await _notificacoes.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings(_icone),
+        // A permissão é pedida em `ativar`, depois do login.
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       ),
     );
     _iniciado = true;
@@ -44,6 +57,23 @@ class ContadorIcone {
   /// Mostra [quantidade] no ícone; zero tira a notificação (e o número).
   Future<void> mostrar(int quantidade) => _seguro(() async {
     await _iniciar();
+    if (_ehIos) {
+      // Zero também passa por aqui: cancelar a notificação não tira o badge.
+      await _notificacoes.show(
+        id: _idNotificacao,
+        notificationDetails: NotificationDetails(
+          iOS: DarwinNotificationDetails(
+            badgeNumber: quantidade < 0 ? 0 : quantidade,
+            presentAlert: false,
+            presentBanner: false,
+            presentList: false,
+            presentSound: false,
+            presentBadge: true,
+          ),
+        ),
+      );
+      return;
+    }
     if (quantidade <= 0) {
       await _notificacoes.cancel(id: _idNotificacao);
       return;
@@ -73,10 +103,19 @@ class ContadorIcone {
     );
   });
 
-  /// Depois do login: pede a permissão de notificação (Android 13+) e agenda
-  /// a consulta periódica. Agendar de novo não reinicia o relógio.
+  /// Depois do login: pede a permissão de notificação (Android 13+; no iOS,
+  /// só a do número no ícone) e, no Android, agenda a consulta periódica.
+  /// Agendar de novo não reinicia o relógio.
   Future<void> ativar() => _seguro(() async {
     await _iniciar();
+    if (_ehIos) {
+      await _notificacoes
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >()
+          ?.requestPermissions(badge: true);
+      return;
+    }
     await _notificacoes
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -93,14 +132,14 @@ class ContadorIcone {
 
   /// No logout (ou sessão perdida): para a consulta e tira o número.
   Future<void> desativar() => _seguro(() async {
-    await Workmanager().cancelByUniqueName(tarefa);
+    if (_ehAndroid) await Workmanager().cancelByUniqueName(tarefa);
     await mostrar(0);
   });
 
   /// O contador nunca derruba o app: plugin ausente (testes, web) ou falha
   /// do sistema só deixam o número desatualizado.
   static Future<void> _seguro(Future<void> Function() acao) async {
-    if (!_ehAndroid) return;
+    if (!_ehAndroid && !_ehIos) return;
     try {
       await acao();
     } catch (e) {
