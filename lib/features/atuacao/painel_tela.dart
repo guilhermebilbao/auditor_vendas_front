@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +21,7 @@ import 'componentes.dart';
 import 'contador_icone.dart';
 import 'modelos.dart';
 import 'painel_blocos.dart';
+import 'partida.dart';
 import 'ranking_meta.dart';
 
 /// Painel inicial (F05, itens 1 a 5), no layout do redesenho: identidade da
@@ -197,13 +200,18 @@ class _PainelTelaState extends ConsumerState<PainelTela> {
           percentualForaSla: m.total.percentualForaSla,
           slaSeg: m.slaRespostaSeg,
           variacaoPontos: variacao,
-          // Ranking por vendedor no mesmo período (spec 35).
-          aoTocar: () => abrirRankingMeta(
-            context,
-            metricas: m,
-            periodo: widget.periodo,
-            aoAbrirVendedor: _abrirVendedor,
-          ),
+          partida: true,
+          // Ranking por vendedor no mesmo período (spec 35). O toque corta o
+          // som da partida (spec 39, requisito 4).
+          aoTocar: () {
+            unawaited(ref.read(tocadorPartidaProvider).cortar());
+            abrirRankingMeta(
+              context,
+              metricas: m,
+              periodo: widget.periodo,
+              aoAbrirVendedor: _abrirVendedor,
+            );
+          },
         ),
         espaco,
         GradeKpis(m),

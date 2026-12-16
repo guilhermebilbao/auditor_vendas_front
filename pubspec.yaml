@@ -48,6 +48,7 @@ dependencies:
   flutter_tts: ^4.2.5
   workmanager: ^0.10.10
   flutter_local_notifications: ^22.3.0
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -74,6 +75,8 @@ flutter:
   assets:
     - assets/logo/
     - assets/fontes/Inter-LICENSE.txt
+    - assets/sons/partida.m4a
+    - assets/sons/LICENCA.txt
 
   # Inter (SIL OFL 1.1), embutida para não depender de rede.
   fonts:

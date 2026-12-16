@@ -5,11 +5,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'app/preferencia_som.dart';
 import 'app/preferencia_tema.dart';
 import 'app/router.dart';
 import 'app/tema.dart';
 import 'core/sessao/sessao.dart';
 import 'features/atuacao/contador_icone.dart';
+import 'features/atuacao/partida.dart';
 import 'widgets/abertura_animada.dart';
 import 'features/assinatura/loja_inativa_tela.dart';
 
@@ -23,6 +25,7 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Inter'], texto);
   });
   final temaInicial = await const ArmazenamentoTemaSeguro().ler();
+  final somInicial = await const ArmazenamentoSomSeguro().ler();
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     // Consulta do número no ícone com o app fechado (spec 30).
     await Workmanager().initialize(despachanteContador);
@@ -32,7 +35,10 @@ Future<void> main() async {
     // sozinha (algumas chamam a IA). As telas oferecem "Tentar de novo".
     ProviderScope(
       retry: (_, _) => null,
-      overrides: [temaInicialProvider.overrideWithValue(temaInicial)],
+      overrides: [
+        temaInicialProvider.overrideWithValue(temaInicial),
+        somInicialProvider.overrideWithValue(somInicial),
+      ],
       child: const App(),
     ),
   );
@@ -49,7 +55,14 @@ class App extends ConsumerWidget {
       final contador = ref.read(contadorIconeProvider);
       if (novo == StatusSessao.logado) contador.ativar();
       if (novo == StatusSessao.deslogado) contador.desativar();
+      // Partida do medidor depois do login (spec 39, requisito 1).
+      if (novo == StatusSessao.logado) {
+        ref.read(partidaProvider.notifier).armar();
+      }
     });
+    // Cria o controle da partida na abertura: pré-carrega o som e passa a
+    // contar o tempo fora do app.
+    ref.listen(partidaProvider, (_, _) {});
     return MaterialApp.router(
       title: 'EmplaKey',
       debugShowCheckedModeBanner: false,

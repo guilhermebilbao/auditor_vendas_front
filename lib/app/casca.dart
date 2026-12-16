@@ -8,6 +8,7 @@ import '../core/config.dart';
 import '../core/formatos.dart';
 import '../core/sessao/modelos.dart';
 import '../core/sessao/sessao.dart';
+import '../features/atuacao/partida.dart';
 import '../widgets/abrir_link.dart';
 import '../widgets/barra_pilula.dart';
 import '../widgets/estados.dart';
@@ -191,6 +192,12 @@ class MaisTela extends ConsumerWidget {
             child: Text('Tema', style: tema.textTheme.labelLarge),
           ),
           const SeletorTema(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text('Som', style: tema.textTheme.labelLarge),
+          ),
+          // Partida do medidor do Painel (spec 39).
+          const ChaveSomPartida(),
           if (sessao.admin) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),

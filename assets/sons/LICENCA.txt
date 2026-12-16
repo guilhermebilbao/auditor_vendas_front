@@ -1,0 +1,7 @@
+partida.m4a — som da partida do medidor do Painel (spec 39)
+
+Som original do EmplaKey, sintetizado do zero pelo script
+tool/gerar_som_partida.py, sem gravações nem amostras de terceiros.
+Pertence ao EmplaKey, como o restante do código do app.
+
+Para gerar de novo (macOS): python3 tool/gerar_som_partida.py

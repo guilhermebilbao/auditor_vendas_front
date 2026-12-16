@@ -1,6 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/cores.dart';
 import '../../core/formatos.dart';
@@ -8,6 +13,7 @@ import '../../widgets/logo.dart';
 import '../leads/curtida.dart';
 import '../leads/modelos.dart';
 import 'modelos.dart';
+import 'partida.dart';
 
 // Blocos visuais do Painel (redesenho do Painel do gerente). Só apresentação:
 // os dados chegam prontos da PainelTela.
@@ -437,7 +443,11 @@ class CartaoMedidor extends StatelessWidget {
     required this.slaSeg,
     this.variacaoPontos,
     this.aoTocar,
+    this.partida = false,
   });
+
+  /// Partida do motor ao abrir o app (spec 39): só o medidor do Painel.
+  final bool partida;
 
   /// `null` = sem respostas no período.
   final double? percentualForaSla;
@@ -540,7 +550,10 @@ class CartaoMedidor extends StatelessWidget {
             label: dentro == null
                 ? 'Medidor sem dados'
                 : 'Medidor: ${formatarPercentual(dentro)} dentro da meta',
-            child: Medidor(fracao: dentro == null ? null : dentro / 100),
+            child: Medidor(
+              fracao: dentro == null ? null : dentro / 100,
+              partida: partida,
+            ),
           );
           if (empilhar) {
             return Column(
@@ -581,28 +594,163 @@ class CartaoMedidor extends StatelessWidget {
 }
 
 /// Velocímetro semicircular: trilho, arco da marca até [fracao] e ponteiro.
-/// O ponteiro gira de 0 até o valor ao aparecer (600 ms).
-class Medidor extends StatelessWidget {
-  const Medidor({super.key, required this.fracao});
+/// O ponteiro gira de 0 até o valor ao aparecer (600 ms). Com [partida], a
+/// primeira vez depois de abrir o app é a partida do motor (spec 39).
+class Medidor extends ConsumerStatefulWidget {
+  const Medidor({super.key, required this.fracao, this.partida = false});
 
   /// De 0 a 1; `null` desenha só o trilho, com o ponteiro em 0.
   final double? fracao;
 
+  /// Faz a partida do motor quando houver uma pendente.
+  final bool partida;
+
+  @override
+  ConsumerState<Medidor> createState() => _MedidorState();
+}
+
+class _MedidorState extends ConsumerState<Medidor>
+    with SingleTickerProviderStateMixin {
+  static const _curta = Duration(milliseconds: 600);
+
+  late final AnimationController _ctrl = AnimationController(vsync: this)
+    ..addStatusListener(_aoTerminar);
+  late final TocadorPartida _tocador;
+  bool _iniciado = false;
+  bool _naPartida = false;
+  double _de = 0;
+  double _para = 0;
+  GoRouter? _roteador;
+
+  double get _alvo => (widget.fracao ?? 0).clamp(0.0, 1.0);
+
+  bool get _animar => !MediaQuery.disableAnimationsOf(context);
+
+  /// O medidor está à vista: aba ativa e Painel no topo da pilha.
+  bool get _visivel {
+    if (!TickerMode.valuesOf(context).enabled) return false;
+    final r = _roteador;
+    return r == null || r.routerDelegate.currentConfiguration.uri.path == '/';
+  }
+
+  double get _valor => _naPartida
+      ? posicaoPartida(_ctrl.duration! * _ctrl.value, _alvo)
+      : lerpDouble(_de, _para, Curves.easeOutCubic.transform(_ctrl.value))!;
+
+  @override
+  void initState() {
+    super.initState();
+    // Guardado aqui: no dispose o ref já não pode ser usado.
+    _tocador = ref.read(tocadorPartidaProvider);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final roteador = GoRouter.maybeOf(context);
+    if (roteador != _roteador) {
+      _roteador?.routerDelegate.removeListener(_aoMudarRota);
+      _roteador = roteador?..routerDelegate.addListener(_aoMudarRota);
+    }
+    if (!_iniciado) {
+      _iniciado = true;
+      // Com a partida pendente, o ponteiro espera no zero pelo próximo quadro.
+      if (!(widget.partida && ref.read(partidaProvider) && _visivel)) {
+        _irPara(_alvo, de: 0);
+      }
+    }
+    if (_visivel) {
+      _agendarPartida();
+    } else {
+      _cortarSom();
+    }
+  }
+
+  @override
+  void didUpdateWidget(Medidor antigo) {
+    super.didUpdateWidget(antigo);
+    // Na partida, a descida já segue o valor novo.
+    if (antigo.fracao != widget.fracao && !_naPartida) {
+      _irPara(_alvo, de: _valor);
+    }
+  }
+
+  void _irPara(double alvo, {required double de}) {
+    _de = de;
+    _para = alvo;
+    _ctrl.duration = _curta;
+    if (_animar) {
+      _ctrl.forward(from: 0);
+    } else {
+      _ctrl.value = 1;
+    }
+  }
+
+  void _agendarPartida() {
+    if (!widget.partida) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _tentarPartida());
+  }
+
+  void _tentarPartida() {
+    if (!mounted || _naPartida || !_visivel) return;
+    if (!ref.read(partidaProvider.notifier).consumir()) return;
+    if (!_animar) {
+      // "Remover animações": direto no valor, sem som (requisito 6).
+      setState(() => _irPara(_alvo, de: _alvo));
+      return;
+    }
+    setState(() {
+      _naPartida = true;
+      _ctrl.duration = duracaoPartida;
+      _ctrl.forward(from: 0);
+    });
+    tocarSomDaPartida(ref);
+  }
+
+  void _aoTerminar(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !_naPartida) return;
+    setState(() {
+      _naPartida = false;
+      _de = _para = _alvo;
+    });
+  }
+
+  void _aoMudarRota() {
+    if (!mounted) return;
+    if (_visivel) {
+      _agendarPartida();
+    } else {
+      _cortarSom();
+    }
+  }
+
+  void _cortarSom() {
+    if (_naPartida) unawaited(_tocador.cortar());
+  }
+
+  @override
+  void dispose() {
+    _roteador?.routerDelegate.removeListener(_aoMudarRota);
+    _cortarSom();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Voltar ao app depois de 30 minutos arma a partida de novo.
+    ref.listen(partidaProvider, (_, pendente) {
+      if (pendente) _agendarPartida();
+    });
     final c = CoresEmplaKey.de(context);
-    final alvo = (fracao ?? 0).clamp(0.0, 1.0);
-    final animar = !MediaQuery.disableAnimationsOf(context);
     return AspectRatio(
       aspectRatio: 1.75,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: alvo),
-        duration: animar ? const Duration(milliseconds: 600) : Duration.zero,
-        curve: Curves.easeOutCubic,
-        builder: (context, valor, _) => CustomPaint(
+      child: AnimatedBuilder(
+        animation: _ctrl,
+        builder: (context, _) => CustomPaint(
           painter: _PintorMedidor(
-            fracao: valor,
-            comArco: fracao != null,
+            fracao: _valor.clamp(0.0, 1.0),
+            comArco: widget.fracao != null || _naPartida,
             trilho: c.trilhoMedidor,
             arco: c.marca,
             ponteiro: c.ponteiroMedidor,
