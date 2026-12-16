@@ -7,6 +7,8 @@ import 'package:auditor_vendas_front/features/atuacao/atuacao_repo.dart';
 import 'package:auditor_vendas_front/features/atuacao/modelos.dart';
 import 'package:auditor_vendas_front/features/atuacao/painel_blocos.dart';
 import 'package:auditor_vendas_front/features/atuacao/painel_tela.dart';
+import 'package:auditor_vendas_front/features/leads/curtida.dart';
+import 'package:auditor_vendas_front/features/leads/leads_repo.dart';
 import 'package:auditor_vendas_front/features/leads/modelos.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -55,7 +57,28 @@ MetricasGrupo _grupo({
   leadsAguardandoResposta: aguardando,
 );
 
-Lead _lead(int id, String nome, Duration espera, {int vendedor = 1}) => Lead(
+/// Só o que a fila do Painel chama ao curtir (spec 34).
+class _RepoCurtidas implements LeadsRepo {
+  final chamadas = <(int, bool)>[];
+  bool falhar = false;
+
+  @override
+  Future<void> curtir(int id, {required bool curtido}) async {
+    chamadas.add((id, curtido));
+    if (falhar) throw Exception('sem conexão');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Lead _lead(
+  int id,
+  String nome,
+  Duration espera, {
+  int vendedor = 1,
+  bool curtido = false,
+}) => Lead(
   id: id,
   vendedorId: vendedor,
   vendedorNome: vendedor == 1 ? 'Guilherme Vendedor' : 'Ana Vendedora',
@@ -66,6 +89,7 @@ Lead _lead(int id, String nome, Duration espera, {int vendedor = 1}) => Lead(
   ultimaMensagem: '',
   aguardandoResposta: true,
   totalMensagens: 3,
+  curtido: curtido,
 );
 
 Future<void> _abrirPainel(
@@ -74,6 +98,8 @@ Future<void> _abrirPainel(
   required Brightness brilho,
   int aguardando = 18,
   List<Lead>? fila,
+  List<Lead> curtidos = const [],
+  LeadsRepo? repo,
 }) async {
   tester.view.physicalSize = tamanho;
   tester.view.devicePixelRatio = 1;
@@ -97,6 +123,10 @@ Future<void> _abrirPainel(
       overrides: [
         sessaoProvider.overrideWith(_SessaoFixa.new),
         metricasProvider.overrideWith((ref, _) async => metricas),
+        esquecidosCurtidosProvider.overrideWith(
+          (ref, _) async => Pagina(curtidos, null),
+        ),
+        if (repo != null) leadsRepoProvider.overrideWithValue(repo),
         esquecidosProvider.overrideWith(
           (ref, _) async => Pagina(
             fila ??
@@ -241,6 +271,132 @@ void main() {
       ]);
       expect(grupos.map((g) => g.$1), ['Ana Vendedora', 'Guilherme Vendedor']);
       expect(grupos[1].$2.map((l) => l.pushName), ['c', 'a']);
+    });
+  });
+
+  group('leads curtidos na fila (spec 34)', () {
+    testWidgets('grupo Curtidos no topo, com o vendedor, sem repetir', (
+      tester,
+    ) async {
+      final fernanda = _lead(
+        5,
+        'Fernanda Costa',
+        const Duration(hours: 2),
+        vendedor: 2,
+        curtido: true,
+      );
+      final ricardo = _lead(
+        4,
+        'Ricardo Almeida',
+        const Duration(hours: 3),
+        curtido: true,
+      );
+      await _abrirPainel(
+        tester,
+        tamanho: const Size(412, 2400),
+        brilho: Brightness.light,
+        // A Fernanda veio nas duas consultas; o Ricardo ficou de fora da
+        // página da fila geral, mas aparece pela consulta dos curtidos.
+        fila: [_lead(1, 'Davi', const Duration(hours: 5)), fernanda],
+        curtidos: [fernanda, ricardo],
+      );
+      expect(tester.takeException(), isNull);
+
+      final curtidos = tester.getTopLeft(find.text('Curtidos'));
+      final grupoVendedor = tester.getTopLeft(
+        find.text('Guilherme Vendedor').first,
+      );
+      expect(curtidos.dy, lessThan(grupoVendedor.dy));
+      // Quem espera há mais tempo primeiro, com o nome do vendedor na linha.
+      expect(
+        tester.getTopLeft(find.text('Ricardo Almeida')).dy,
+        lessThan(tester.getTopLeft(find.text('Fernanda Costa')).dy),
+      );
+      expect(
+        find.text('Guilherme Vendedor · Aguardando resposta'),
+        findsOneWidget,
+      );
+      expect(find.text('Ana Vendedora · Aguardando resposta'), findsOneWidget);
+      // A Fernanda não se repete no grupo da Ana, que fica vazio e some.
+      expect(find.text('Fernanda Costa'), findsOneWidget);
+      expect(find.text('Ana Vendedora'), findsNothing);
+    });
+
+    testWidgets('sem curtidos esperando, o grupo não aparece', (tester) async {
+      await _abrirPainel(
+        tester,
+        tamanho: const Size(412, 2400),
+        brilho: Brightness.dark,
+      );
+      expect(find.text('Curtidos'), findsNothing);
+      expect(find.byTooltip('Curtir'), findsNWidgets(3));
+    });
+
+    testWidgets('descurtir e curtir na fila mudam o grupo na hora', (
+      tester,
+    ) async {
+      final repo = _RepoCurtidas();
+      final ricardo = _lead(
+        4,
+        'Ricardo Almeida',
+        const Duration(hours: 3),
+        curtido: true,
+      );
+      await _abrirPainel(
+        tester,
+        tamanho: const Size(412, 2400),
+        brilho: Brightness.light,
+        fila: [_lead(1, 'Davi', const Duration(hours: 5)), ricardo],
+        curtidos: [ricardo],
+        repo: repo,
+      );
+      expect(find.text('Curtidos'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Descurtir'));
+      await tester.pump();
+      expect(repo.chamadas, [(4, false)]);
+      expect(find.text('Curtidos'), findsNothing);
+      expect(
+        find.text('Guilherme Vendedor'),
+        findsNWidgets(2),
+      ); // grupo e tabela
+
+      // Curtir o Davi o leva para o grupo, com o nome do vendedor.
+      await tester.tap(find.byTooltip('Curtir').first);
+      await tester.pump();
+      expect(repo.chamadas.last.$2, isTrue);
+      expect(find.text('Curtidos'), findsOneWidget);
+      expect(find.textContaining('Guilherme Vendedor · '), findsOneWidget);
+    });
+
+    testWidgets('se a chamada falhar, o coração volta e o erro aparece', (
+      tester,
+    ) async {
+      final repo = _RepoCurtidas()..falhar = true;
+      await _abrirPainel(
+        tester,
+        tamanho: const Size(412, 2400),
+        brilho: Brightness.light,
+        fila: [_lead(1, 'Davi', const Duration(hours: 5))],
+        repo: repo,
+      );
+      await tester.tap(find.byTooltip('Curtir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Curtidos'), findsNothing);
+      expect(find.byTooltip('Curtir'), findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+
+    test('separarCurtidos: um lead num grupo só, pela curtida do aparelho', () {
+      final a = _lead(1, 'a', const Duration(hours: 1), curtido: true);
+      final b = _lead(2, 'b', const Duration(hours: 4));
+      final c = _lead(3, 'c', const Duration(hours: 6), curtido: true);
+      final r = separarCurtidos([a, b], [a, c], (l) => l.curtido || l.id == 2);
+      expect(r.curtidos.map((l) => l.id), [3, 2, 1]);
+      expect(r.resto, isEmpty);
+      final s = separarCurtidos([a, b], [a], (l) => l.id != 1 && l.curtido);
+      expect(s.curtidos, isEmpty);
+      expect(s.resto.map((l) => l.id), [1, 2]);
     });
   });
 }

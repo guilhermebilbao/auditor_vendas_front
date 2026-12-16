@@ -10,6 +10,7 @@ import '../../core/sessao/sessao.dart';
 import '../../widgets/barra_pilula.dart';
 import '../../widgets/estados.dart';
 import '../../widgets/navegacao.dart';
+import '../leads/curtida.dart';
 import '../leads/leads_repo.dart';
 import '../leads/modelos.dart';
 import '../leads/recado.dart';
@@ -56,6 +57,10 @@ class _PainelTelaState extends ConsumerState<PainelTela> {
     await Future.wait([
       ref.refresh(metricasProvider(_consulta).future),
       ref.refresh(esquecidosProvider(_limiteEsquecidos).future),
+      // O grupo "Curtidos" (spec 34). Se falhar, a fila segue sem ele.
+      ref
+          .refresh(esquecidosCurtidosProvider(_limiteEsquecidos).future)
+          .catchError((_) => const Pagina<Lead>([], null)),
     ]);
   }
 
@@ -114,6 +119,12 @@ class _PainelTelaState extends ConsumerState<PainelTela> {
     final metricas = ref.watch(metricasProvider(_consulta));
     final anteriores = ref.watch(metricasProvider(_consultaAnterior));
     final esquecidos = ref.watch(esquecidosProvider(_limiteEsquecidos));
+    final curtidos =
+        ref.watch(esquecidosCurtidosProvider(_limiteEsquecidos)).value?.itens ??
+        const <Lead>[];
+    // Curtir ou descurtir na fila move o cliente de grupo na hora.
+    ref.watch(curtidasProvider);
+    final curtidas = ref.read(curtidasProvider.notifier);
     final c = CoresEmplaKey.de(context);
 
     // "Atualizado às": a hora em que chegou a última resposta do servidor.
@@ -217,6 +228,9 @@ class _PainelTelaState extends ConsumerState<PainelTela> {
           limite: _limiteEsquecidos,
           aoAbrir: _abrirLead,
           aoAvisar: _avisarVendedor,
+          curtidos: curtidos,
+          ehCurtido: curtidas.curtido,
+          mostrarCurtir: true,
           aoVerTodos: fila.acabou
               ? null
               : () => context.go(

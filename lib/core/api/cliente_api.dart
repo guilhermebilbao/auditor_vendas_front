@@ -87,6 +87,9 @@ class ClienteApi {
   Future<Response<dynamic>> patch(String caminho, {Object? corpo}) =>
       _executar(() => dio.patch<dynamic>(caminho, data: corpo));
 
+  Future<Response<dynamic>> put(String caminho, {Object? corpo}) =>
+      _executar(() => dio.put<dynamic>(caminho, data: corpo));
+
   Future<Response<dynamic>> delete(String caminho) =>
       _executar(() => dio.delete<dynamic>(caminho));
 

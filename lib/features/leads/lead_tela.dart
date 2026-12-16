@@ -15,6 +15,7 @@ import '../conversa/conversa_controller.dart';
 import '../conversa/conversa_view.dart';
 import '../fipe/fipe_repo.dart';
 import '../fipe/painel_fipe.dart';
+import 'curtida.dart';
 import 'leads_repo.dart';
 import 'modelos.dart';
 import 'recado.dart';
@@ -260,6 +261,8 @@ class _LeadTelaState extends ConsumerState<LeadTela> {
             ],
           ),
           actions: [
+            // Curtido: no topo da fila do Painel, para a loja inteira (spec 34).
+            BotaoCurtir(lead, tamanho: 24),
             // Recado ao vendedor pelo WhatsApp do gerente (spec 31).
             BotaoRecado(detalhe),
             // Admin e gerente, os papéis que entram no app (spec 25, decisão 2).

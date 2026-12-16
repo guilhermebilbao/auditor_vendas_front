@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/cores.dart';
 import '../../core/formatos.dart';
 import '../../widgets/logo.dart';
+import '../leads/curtida.dart';
 import '../leads/modelos.dart';
 import 'modelos.dart';
 
@@ -851,11 +852,25 @@ class ListaEsquecidos extends StatelessWidget {
     required this.aoAbrir,
     this.aoVerTodos,
     this.aoAvisar,
+    this.curtidos = const [],
+    this.ehCurtido,
+    this.mostrarCurtir = false,
   });
 
   final List<Lead> leads;
   final String limite;
   final ValueChanged<Lead> aoAbrir;
+
+  /// Curtidos esperando além do limite (spec 34), da consulta própria. Vão
+  /// para o grupo "Curtidos", no topo, e saem dos grupos dos vendedores.
+  final List<Lead> curtidos;
+
+  /// Se o lead está curtido, contando a curtida feita no aparelho. Sem ela,
+  /// vale o que veio do servidor.
+  final bool Function(Lead)? ehCurtido;
+
+  /// O coração em cada linha (spec 34).
+  final bool mostrarCurtir;
 
   /// Recado ao vendedor pelo WhatsApp do gerente (spec 31, etapa 3).
   final ValueChanged<Lead>? aoAvisar;
@@ -866,7 +881,12 @@ class ListaEsquecidos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = CoresEmplaKey.de(context);
-    if (leads.isEmpty) {
+    final fila = separarCurtidos(
+      leads,
+      curtidos,
+      ehCurtido ?? (l) => l.curtido,
+    );
+    if (fila.curtidos.isEmpty && fila.resto.isEmpty) {
       return CartaoBase(
         child: Row(
           children: [
@@ -885,7 +905,13 @@ class ListaEsquecidos extends StatelessWidget {
     }
 
     final filhos = <Widget>[];
-    for (final (vendedor, doGrupo) in agruparPorVendedor(leads)) {
+    // O grupo "Curtidos" vem primeiro e mistura vendedores: cada linha leva o
+    // nome do vendedor.
+    final grupos = [
+      if (fila.curtidos.isNotEmpty) (null, fila.curtidos),
+      ...agruparPorVendedor(fila.resto),
+    ];
+    for (final (vendedor, doGrupo) in grupos) {
       if (filhos.isNotEmpty) {
         filhos.add(Divider(height: 1, color: c.divisoria));
       }
@@ -898,6 +924,8 @@ class ListaEsquecidos extends StatelessWidget {
               lead: lead,
               aoAbrir: () => aoAbrir(lead),
               aoAvisar: aoAvisar == null ? null : () => aoAvisar!(lead),
+              mostrarVendedor: vendedor == null,
+              mostrarCurtir: mostrarCurtir,
             ),
           );
       }
@@ -938,7 +966,8 @@ class ListaEsquecidos extends StatelessWidget {
 class _CabecalhoGrupo extends StatelessWidget {
   const _CabecalhoGrupo({required this.vendedor, required this.total});
 
-  final String vendedor;
+  /// Nulo no grupo "Curtidos" (spec 34): o coração no lugar das iniciais.
+  final String? vendedor;
   final int total;
 
   @override
@@ -949,11 +978,17 @@ class _CabecalhoGrupo extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       child: Row(
         children: [
-          AvatarIniciais(vendedor),
+          if (vendedor == null)
+            const SizedBox.square(
+              dimension: 36,
+              child: Icon(Icons.favorite, color: corCurtido, size: 24),
+            )
+          else
+            AvatarIniciais(vendedor!),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              vendedor,
+              vendedor ?? 'Curtidos',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -979,20 +1014,27 @@ class _LinhaCliente extends StatelessWidget {
     required this.lead,
     required this.aoAbrir,
     this.aoAvisar,
+    this.mostrarVendedor = false,
+    this.mostrarCurtir = false,
   });
 
   final Lead lead;
   final VoidCallback aoAbrir;
   final VoidCallback? aoAvisar;
 
+  /// No grupo "Curtidos", que mistura vendedores (spec 34).
+  final bool mostrarVendedor;
+  final bool mostrarCurtir;
+
   @override
   Widget build(BuildContext context) {
     final c = CoresEmplaKey.de(context);
     final semNome = lead.pushName.trim().isEmpty;
     final titulo = semNome ? 'Contato sem nome' : lead.pushName.trim();
-    final subtitulo = semNome
-        ? formatarTelefone(lead.telefone)
-        : 'Aguardando resposta';
+    final subtitulo = [
+      if (mostrarVendedor) lead.vendedorNome,
+      semNome ? formatarTelefone(lead.telefone) : 'Aguardando resposta',
+    ].join(' · ');
     final instante = lead.ultimaMensagemEm;
     final critico =
         instante != null &&
@@ -1003,6 +1045,8 @@ class _LinhaCliente extends StatelessWidget {
       fundo: critico ? c.criticoFundo : c.atencaoFundo,
     );
     final letraGrande = MediaQuery.textScalerOf(context).scale(10) > 13;
+    // Celular estreito: o coração e o megafone ficam compactos.
+    final estreito = MediaQuery.sizeOf(context).width < 360;
 
     return InkWell(
       onTap: aoAbrir,
@@ -1035,17 +1079,20 @@ class _LinhaCliente extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            // Com letra grande, o selo encolhe em vez de estourar a linha.
-            if (letraGrande)
+            // Com letra grande ou tela estreita, o selo encolhe em vez de
+            // estourar a linha.
+            if (letraGrande || estreito)
               Flexible(
                 child: FittedBox(fit: BoxFit.scaleDown, child: chip),
               )
             else
               chip,
             const SizedBox(width: 6),
+            if (mostrarCurtir) BotaoCurtir(lead, compacto: estreito),
             if (aoAvisar != null)
               IconButton(
                 onPressed: aoAvisar,
+                visualDensity: estreito ? VisualDensity.compact : null,
                 tooltip: 'Avisar o vendedor sobre $titulo',
                 color: c.atencao,
                 icon: const Icon(Icons.campaign_outlined, size: 22),

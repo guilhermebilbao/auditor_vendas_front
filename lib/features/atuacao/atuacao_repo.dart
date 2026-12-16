@@ -32,6 +32,19 @@ final esquecidosProvider = FutureProvider.autoDispose
           .listar(FiltrosLeads(haMaisDe: haMaisDe), limite: 30),
     );
 
+/// Curtidos esperando há mais que o limite (spec 34): o grupo "Curtidos" no
+/// topo da fila do Painel. Consulta à parte da fila geral, para um curtido
+/// nunca ficar de fora pelo limite da página.
+final esquecidosCurtidosProvider = FutureProvider.autoDispose
+    .family<Pagina<Lead>, String>(
+      (ref, haMaisDe) => ref
+          .watch(leadsRepoProvider)
+          .listar(
+            FiltrosLeads(haMaisDe: haMaisDe, curtidos: true),
+            limite: 100,
+          ),
+    );
+
 final rankingProvider = FutureProvider.autoDispose
     .family<List<ItemRanking>, ({String desde, String ate})>(
       (ref, c) =>

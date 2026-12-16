@@ -11,6 +11,7 @@ import '../../widgets/estados.dart';
 import '../../widgets/navegacao.dart';
 import '../../widgets/selos.dart';
 import '../admin/admin_repo.dart';
+import 'curtida.dart';
 import 'leads_controller.dart';
 import 'leads_repo.dart';
 import 'modelos.dart';
@@ -171,7 +172,8 @@ class _LeadsTelaState extends ConsumerState<LeadsTela> {
                   !f.aguardandoResposta &&
                       f.haMaisDe.isEmpty &&
                       f.temperatura.isEmpty &&
-                      !f.pessoais,
+                      !f.pessoais &&
+                      !f.curtidos,
                   atalho,
                 ),
                 chip(
@@ -190,6 +192,17 @@ class _LeadsTelaState extends ConsumerState<LeadsTela> {
                     q: f.q,
                     vendedorId: f.vendedorId,
                     haMaisDe: '2h',
+                  ),
+                ),
+                // Curtidos pelo gerente (spec 34): a ordem continua a da
+                // última mensagem.
+                chip(
+                  'Curtidos',
+                  f.curtidos,
+                  FiltrosLeads(
+                    q: f.q,
+                    vendedorId: f.vendedorId,
+                    curtidos: true,
                   ),
                 ),
                 chip(
@@ -297,6 +310,8 @@ class ItemLead extends StatelessWidget {
                   formatarRelativo(lead.ultimaMensagemEm),
                   style: tema.textTheme.bodySmall,
                 ),
+                // Curtir na lista (spec 34).
+                BotaoCurtir(lead, tamanho: 20, compacto: true),
               ],
             ),
             Text(
@@ -494,6 +509,7 @@ class _FolhaFiltrosState extends ConsumerState<_FolhaFiltros> {
                             widget.filtros.aguardandoResposta &&
                             _haMaisDe.isEmpty,
                         haMaisDe: _haMaisDe,
+                        curtidos: widget.filtros.curtidos,
                       ),
                     ),
                     child: const Text('Aplicar'),

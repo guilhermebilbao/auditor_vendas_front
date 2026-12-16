@@ -133,6 +133,12 @@ class LeadsRepo {
     return Recado.deJson(mapa(resposta.data));
   }
 
+  /// `PUT` ou `DELETE /leads/{id}/curtida` (spec 34): curte ou descurte o
+  /// lead, para a loja inteira. As duas são idempotentes.
+  Future<void> curtir(int id, {required bool curtido}) => curtido
+      ? _api.put('/leads/$id/curtida')
+      : _api.delete('/leads/$id/curtida');
+
   /// `DELETE /leads/{id}` (admin): exclusão definitiva.
   Future<void> excluir(int id) => _api.delete('/leads/$id');
 }

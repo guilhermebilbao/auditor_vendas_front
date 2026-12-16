@@ -17,6 +17,8 @@ class Lead {
     this.probabilidadeConversao,
     this.pessoal = false,
     this.pessoalOrigem,
+    this.curtido = false,
+    this.curtidoPorNome,
   });
 
   final int id;
@@ -43,6 +45,14 @@ class Lead {
   /// pessoal.
   final String? pessoalOrigem;
 
+  /// Curtido pelo gerente (spec 34): fica no grupo "Curtidos", no topo da fila
+  /// do Painel. A curtida é da loja inteira. Um backend sem a spec 34 não manda
+  /// o campo, e o lead fica como não curtido.
+  final bool curtido;
+
+  /// Quem curtiu; nulo se não está curtido ou o usuário foi apagado.
+  final String? curtidoPorNome;
+
   /// Só sai tirando a etiqueta no WhatsApp: o app não desmarca.
   bool get pessoalPorEtiqueta => pessoalOrigem == 'etiqueta';
 
@@ -66,6 +76,8 @@ class Lead {
     probabilidadeConversao: inteiro(j['probabilidade_conversao']),
     pessoal: j['pessoal'] == true,
     pessoalOrigem: j['pessoal_origem'] as String?,
+    curtido: j['curtido'] == true,
+    curtidoPorNome: j['curtido_por_nome'] as String?,
   );
 }
 
@@ -276,6 +288,7 @@ class FiltrosLeads {
     this.aguardandoResposta = false,
     this.haMaisDe = '',
     this.pessoais = false,
+    this.curtidos = false,
   });
 
   final String q;
@@ -293,6 +306,9 @@ class FiltrosLeads {
   /// Só os contatos pessoais do vendedor (spec 22), para desmarcar.
   final bool pessoais;
 
+  /// Só os leads curtidos pelo gerente (spec 34).
+  final bool curtidos;
+
   factory FiltrosLeads.daUrl(Map<String, String> q) => FiltrosLeads(
     q: q['q'] ?? '',
     vendedorId: int.tryParse(q['vendedor_id'] ?? ''),
@@ -302,6 +318,7 @@ class FiltrosLeads {
     aguardandoResposta: q['aguardando_resposta'] == 'true',
     haMaisDe: q['ha_mais_de'] ?? '',
     pessoais: q['pessoais'] == 'true',
+    curtidos: q['curtidos'] == 'true',
   );
 
   /// Parâmetros para a URL do app e para `GET /leads`.
@@ -314,6 +331,7 @@ class FiltrosLeads {
     if (aguardandoResposta) 'aguardando_resposta': 'true',
     if (haMaisDe.isNotEmpty) 'ha_mais_de': haMaisDe,
     if (pessoais) 'pessoais': 'true',
+    if (curtidos) 'curtidos': 'true',
   };
 
   String paraRota() =>
@@ -340,6 +358,7 @@ class FiltrosLeads {
     aguardandoResposta: aguardandoResposta,
     haMaisDe: haMaisDe,
     pessoais: pessoais,
+    curtidos: curtidos,
   );
 
   @override
@@ -352,7 +371,8 @@ class FiltrosLeads {
       other.ate == ate &&
       other.aguardandoResposta == aguardandoResposta &&
       other.haMaisDe == haMaisDe &&
-      other.pessoais == pessoais;
+      other.pessoais == pessoais &&
+      other.curtidos == curtidos;
 
   @override
   int get hashCode => Object.hash(
@@ -364,6 +384,7 @@ class FiltrosLeads {
     aguardandoResposta,
     haMaisDe,
     pessoais,
+    curtidos,
   );
 }
 
