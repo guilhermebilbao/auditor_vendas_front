@@ -11,6 +11,7 @@ import '../../widgets/selos.dart';
 import '../admin/admin_repo.dart';
 import '../admin/modelos.dart';
 import '../admin/selo_whatsapp.dart';
+import '../leads/caso_sucesso.dart';
 import '../leads/modelos.dart';
 import 'componentes.dart';
 import 'atuacao_repo.dart';
@@ -106,6 +107,25 @@ class _VendedorTelaState extends ConsumerState<VendedorTela> {
                     cor: v.ativo ? corDentroDoSla : Colors.grey,
                   ),
                   Selo(rotulo, cor: cor, icone: Icons.chat_outlined),
+                  // Spec 36: atalho para os casos dele. Some num backend sem
+                  // a spec.
+                  if (v.casosSucesso != null)
+                    ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: const Icon(
+                        Icons.emoji_events,
+                        size: 16,
+                        color: corCaso,
+                      ),
+                      label: Text(
+                        v.casosSucesso == 1
+                            ? '1 caso de sucesso'
+                            : '${v.casosSucesso} casos de sucesso',
+                      ),
+                      onPressed: () => context.push(
+                        FiltrosCasos(vendedorId: v.id).paraRota(),
+                      ),
+                    ),
                 ],
               );
             },

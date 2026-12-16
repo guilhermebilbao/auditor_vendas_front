@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/formatos.dart';
 import '../../widgets/estados.dart';
+import '../leads/caso_sucesso.dart';
 import '../leads/modelos.dart';
 import 'conversa_controller.dart';
 
@@ -11,9 +12,13 @@ class ConversaView extends StatefulWidget {
     super.key,
     required this.controle,
     this.recados = const [],
+    this.caso,
   });
 
   final ConversaController controle;
+
+  /// Caso de sucesso (spec 36): o marcador fica no ponto em que foi marcado.
+  final CasoSucesso? caso;
 
   /// Recados do gerente ao vendedor (spec 31, etapa 3), mostrados na linha do
   /// tempo como marcadores, entre as mensagens.
@@ -84,6 +89,7 @@ class _ConversaViewState extends State<ConversaView> {
           conversa.mensagens,
           widget.recados,
           completa: c.chegouAoInicio,
+          caso: widget.caso,
         );
         final itens = <Widget>[];
         for (var i = linha.length - 1; i >= 0; i--) {
@@ -91,7 +97,9 @@ class _ConversaViewState extends State<ConversaView> {
           final m = e.mensagem;
           itens.add(
             m == null
-                ? MarcadorRecado(e.recado!)
+                ? (e.caso != null
+                      ? MarcadorCaso(e.caso!)
+                      : MarcadorRecado(e.recado!))
                 : m.reacao
                 ? _ReacaoAvulsa(m)
                 : BalaoMensagem(m, reacoes: conversa.reacoes[m.id] ?? const []),
@@ -182,8 +190,14 @@ ConversaOrganizada organizarConversa(List<Mensagem> todas) {
   return (mensagens: mensagens, reacoes: reacoes);
 }
 
-/// Um item da linha do tempo da conversa: uma mensagem ou um recado.
-typedef ItemConversa = ({DateTime em, Mensagem? mensagem, Recado? recado});
+/// Um item da linha do tempo da conversa: uma mensagem, um recado ou o
+/// marcador do caso de sucesso.
+typedef ItemConversa = ({
+  DateTime em,
+  Mensagem? mensagem,
+  Recado? recado,
+  CasoSucesso? caso,
+});
 
 /// Junta as mensagens e os recados em ordem de horário. Enquanto o histórico
 /// não chegou ao início ([completa] falso), recados mais antigos que a
@@ -192,14 +206,20 @@ List<ItemConversa> linhaDoTempo(
   List<Mensagem> mensagens,
   List<Recado> recados, {
   required bool completa,
+  CasoSucesso? caso,
 }) {
   final itens = <ItemConversa>[
-    for (final m in mensagens) (em: m.enviadaEm, mensagem: m, recado: null),
+    for (final m in mensagens)
+      (em: m.enviadaEm, mensagem: m, recado: null, caso: null),
   ];
   final inicio = mensagens.isEmpty ? null : mensagens.first.enviadaEm;
   for (final r in recados) {
     if (!completa && inicio != null && r.criadoEm.isBefore(inicio)) continue;
-    itens.add((em: r.criadoEm, mensagem: null, recado: r));
+    itens.add((em: r.criadoEm, mensagem: null, recado: r, caso: null));
+  }
+  if (caso != null &&
+      (completa || inicio == null || !caso.marcadoEm.isBefore(inicio))) {
+    itens.add((em: caso.marcadoEm, mensagem: null, recado: null, caso: caso));
   }
   // Estável: mensagens com o mesmo horário mantêm a ordem do backend.
   return mergeSortEstavel(itens, (a, b) => a.em.compareTo(b.em));

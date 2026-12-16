@@ -139,6 +139,38 @@ class LeadsRepo {
       ? _api.put('/leads/$id/curtida')
       : _api.delete('/leads/$id/curtida');
 
+  /// `PUT /leads/{id}/sucesso` (spec 36): marca ou edita o caso de sucesso.
+  Future<CasoSucesso> marcarCaso(
+    int id, {
+    required String motivo,
+    String comentario = '',
+  }) async {
+    final resposta = await _api.put(
+      '/leads/$id/sucesso',
+      corpo: {
+        'motivo': motivo,
+        if (comentario.trim().isNotEmpty) 'comentario': comentario.trim(),
+      },
+    );
+    return CasoSucesso.deJson(mapa(resposta.data));
+  }
+
+  /// `DELETE /leads/{id}/sucesso`: desmarca. Idempotente.
+  Future<void> desmarcarCaso(int id) => _api.delete('/leads/$id/sucesso');
+
+  /// `GET /casos-sucesso`: do mais recente para o mais antigo.
+  Future<Pagina<ItemCasoSucesso>> casos(
+    FiltrosCasos filtros, {
+    String? cursor,
+    int limite = 30,
+  }) async {
+    final resposta = await _api.get(
+      '/casos-sucesso',
+      query: {...filtros.paraQuery(), 'cursor': cursor, 'limit': limite},
+    );
+    return Pagina.deJson(mapa(resposta.data), ItemCasoSucesso.deJson);
+  }
+
   /// `DELETE /leads/{id}` (admin): exclusão definitiva.
   Future<void> excluir(int id) => _api.delete('/leads/$id');
 }

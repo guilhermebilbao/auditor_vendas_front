@@ -21,6 +21,10 @@ const recadosProntos = [
   'Me chame quando puder.',
 ];
 
+/// O parabéns pelo caso de sucesso (spec 36): vem já preenchido.
+const recadoParabens =
+    'Parabéns pelo atendimento! Vai virar exemplo para a equipe.';
+
 const maxRecado = 500;
 
 String primeiroNome(String nome) {
@@ -64,14 +68,18 @@ Uri linkWhatsApp(String numero, String mensagem) => Uri.https(
   {'text': mensagem},
 );
 
-/// Abre a folha do recado para o vendedor do lead.
-Future<void> abrirRecado(BuildContext context, LeadDetalhe detalhe) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => FolhaRecado(detalhe: detalhe),
-    );
+/// Abre a folha do recado para o vendedor do lead. [recadoInicial] já vem
+/// no campo, e o gerente pode editar (ex.: o parabéns da spec 36).
+Future<void> abrirRecado(
+  BuildContext context,
+  LeadDetalhe detalhe, {
+  String? recadoInicial,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (_) => FolhaRecado(detalhe: detalhe, recadoInicial: recadoInicial),
+);
 
 /// Sem o WhatsApp do vendedor conectado, não há para onde mandar o recado.
 Future<void> explicarSemWhatsapp(BuildContext context, String vendedor) =>
@@ -94,9 +102,10 @@ Future<void> explicarSemWhatsapp(BuildContext context, String vendedor) =>
     );
 
 class FolhaRecado extends ConsumerStatefulWidget {
-  const FolhaRecado({super.key, required this.detalhe});
+  const FolhaRecado({super.key, required this.detalhe, this.recadoInicial});
 
   final LeadDetalhe detalhe;
+  final String? recadoInicial;
 
   @override
   ConsumerState<FolhaRecado> createState() => _FolhaRecadoState();
@@ -106,7 +115,7 @@ class _FolhaRecadoState extends ConsumerState<FolhaRecado> {
   /// "Agora não" vale até o app ser fechado.
   static bool _pulouTelefone = false;
 
-  final _recado = TextEditingController();
+  late final _recado = TextEditingController(text: widget.recadoInicial);
   final _telefone = TextEditingController();
   bool _salvandoTelefone = false;
 
@@ -225,7 +234,10 @@ class _FolhaRecadoState extends ConsumerState<FolhaRecado> {
               spacing: 8,
               runSpacing: 4,
               children: [
-                for (final pronto in recadosProntos)
+                for (final pronto in [
+                  ...recadosProntos,
+                  if (widget.recadoInicial == recadoParabens) recadoParabens,
+                ])
                   ActionChip(
                     visualDensity: VisualDensity.compact,
                     label: Text(pronto),

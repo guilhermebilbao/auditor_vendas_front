@@ -11,6 +11,7 @@ import '../../widgets/estados.dart';
 import '../../widgets/navegacao.dart';
 import '../../widgets/selos.dart';
 import '../admin/admin_repo.dart';
+import 'caso_sucesso.dart';
 import 'curtida.dart';
 import 'leads_controller.dart';
 import 'leads_repo.dart';
@@ -334,6 +335,7 @@ class ItemLead extends StatelessWidget {
               spacing: 6,
               runSpacing: 4,
               children: [
+                if (lead.sucesso) const SeloCaso(),
                 if (lead.aguardandoResposta)
                   const Selo(
                     'Sem resposta',

@@ -179,6 +179,13 @@ class MaisTela extends ConsumerWidget {
             ),
           const Divider(),
           item(Icons.person_outline, 'Minha conta', '/conta', 'Trocar a senha'),
+          // Spec 36: conversas exemplares, para feedback e reuniões.
+          item(
+            Icons.emoji_events_outlined,
+            'Casos de sucesso',
+            '/casos-sucesso',
+            'Conversas marcadas como exemplo',
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text('Tema', style: tema.textTheme.labelLarge),

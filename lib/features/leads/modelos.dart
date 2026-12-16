@@ -19,6 +19,7 @@ class Lead {
     this.pessoalOrigem,
     this.curtido = false,
     this.curtidoPorNome,
+    this.sucesso = false,
   });
 
   final int id;
@@ -53,6 +54,9 @@ class Lead {
   /// Quem curtiu; nulo se não está curtido ou o usuário foi apagado.
   final String? curtidoPorNome;
 
+  /// É caso de sucesso (spec 36): o selo de troféu na lista.
+  final bool sucesso;
+
   /// Só sai tirando a etiqueta no WhatsApp: o app não desmarca.
   bool get pessoalPorEtiqueta => pessoalOrigem == 'etiqueta';
 
@@ -78,6 +82,8 @@ class Lead {
     pessoalOrigem: j['pessoal_origem'] as String?,
     curtido: j['curtido'] == true,
     curtidoPorNome: j['curtido_por_nome'] as String?,
+    // Na lista é booleano; no detalhe, o caso inteiro ou nulo.
+    sucesso: j['sucesso'] == true || j['sucesso'] is Map,
   );
 }
 
@@ -108,6 +114,8 @@ class LeadDetalhe {
     this.vendedorWhatsapp = '',
     this.esperaUtilMin,
     this.slaRespostaMin = 15,
+    this.caso,
+    this.casosDisponiveis = false,
   });
 
   final Lead lead;
@@ -122,6 +130,13 @@ class LeadDetalhe {
   /// está esperando.
   final int? esperaUtilMin;
   final int slaRespostaMin;
+
+  /// O caso de sucesso do lead (spec 36), ou nulo.
+  final CasoSucesso? caso;
+
+  /// O backend já tem os casos de sucesso (spec 36). Sem eles, o app esconde a
+  /// marcação, sem erro.
+  final bool casosDisponiveis;
 
   /// O cliente espera além do SLA da loja: o botão do recado fica em destaque.
   bool get esperaAlemDoSla =>
@@ -138,6 +153,8 @@ class LeadDetalhe {
     vendedorWhatsapp: texto(j['vendedor_whatsapp']),
     esperaUtilMin: inteiro(j['espera_util_min']),
     slaRespostaMin: inteiro(j['sla_resposta_min']) ?? 15,
+    caso: j['sucesso'] is Map ? CasoSucesso.deJson(mapa(j['sucesso'])) : null,
+    casosDisponiveis: j.containsKey('sucesso'),
   );
 }
 
@@ -421,4 +438,130 @@ class Recado {
         : (j['texto'] as String).trim(),
     esperaMin: inteiro(j['espera_min']),
   );
+}
+
+// ==================================================================
+// Casos de sucesso (spec 36)
+// ==================================================================
+
+/// Os motivos de um caso de sucesso, na ordem dos chips.
+const motivosCaso = {
+  'venda': 'Venda fechada',
+  'negociacao': 'Ótima negociação',
+  'atendimento': 'Ótimo atendimento',
+  'outro': 'Outro',
+};
+
+String rotuloMotivo(String motivo) => motivosCaso[motivo] ?? 'Outro';
+
+const maxComentarioCaso = 1000;
+
+/// Uma conversa marcada como caso de sucesso. É da loja, uma por lead.
+class CasoSucesso {
+  const CasoSucesso({
+    required this.id,
+    required this.leadId,
+    required this.motivo,
+    required this.marcadoEm,
+    this.comentario,
+    this.marcadoPorNome,
+    this.vendedorId,
+  });
+
+  final int id;
+  final int leadId;
+
+  /// `venda`, `negociacao`, `atendimento` ou `outro`.
+  final String motivo;
+  final String? comentario;
+
+  /// Nulo se o usuário foi apagado.
+  final String? marcadoPorNome;
+
+  /// Onde fica o marcador na conversa.
+  final DateTime marcadoEm;
+  final int? vendedorId;
+
+  factory CasoSucesso.deJson(Map<String, dynamic> j) => CasoSucesso(
+    id: inteiro(j['id']) ?? 0,
+    leadId: inteiro(j['lead_id']) ?? 0,
+    motivo: texto(j['motivo']),
+    comentario: (j['comentario'] as String?)?.trim().isEmpty ?? true
+        ? null
+        : (j['comentario'] as String).trim(),
+    marcadoPorNome: j['marcado_por_nome'] as String?,
+    marcadoEm: data(j['marcado_em']) ?? DateTime.fromMillisecondsSinceEpoch(0),
+    vendedorId: inteiro(j['vendedor_id']),
+  );
+}
+
+/// Um cartão da tela "Casos de sucesso".
+class ItemCasoSucesso {
+  const ItemCasoSucesso({
+    required this.caso,
+    required this.leadId,
+    required this.clienteNome,
+    required this.vendedorId,
+    required this.vendedorNome,
+    this.notaAuditoria,
+    this.disponivelAte,
+  });
+
+  final CasoSucesso caso;
+  final int leadId;
+  final String clienteNome;
+  final int vendedorId;
+  final String vendedorNome;
+  final double? notaAuditoria;
+
+  /// Quando as primeiras mensagens começam a sumir pela retenção da loja;
+  /// nulo com a retenção desligada.
+  final DateTime? disponivelAte;
+
+  factory ItemCasoSucesso.deJson(Map<String, dynamic> j) {
+    final lead = mapa(j['lead']);
+    final ate = texto(j['disponivel_ate']);
+    return ItemCasoSucesso(
+      caso: CasoSucesso.deJson(j),
+      leadId: inteiro(lead['id']) ?? inteiro(j['lead_id']) ?? 0,
+      clienteNome: nomeDoCliente(texto(lead['nome']), texto(lead['telefone'])),
+      vendedorId: inteiro(lead['vendedor_id']) ?? 0,
+      vendedorNome: texto(lead['vendedor_nome']),
+      notaAuditoria: decimal(j['nota_auditoria']),
+      // Uma data (AAAA-MM-DD) no fuso da loja.
+      disponivelAte: ate.isEmpty ? null : DateTime.tryParse(ate),
+    );
+  }
+}
+
+/// Filtros da tela "Casos de sucesso", na URL.
+class FiltrosCasos {
+  const FiltrosCasos({this.vendedorId, this.motivo = ''});
+
+  final int? vendedorId;
+  final String motivo;
+
+  factory FiltrosCasos.daUrl(Map<String, String> q) => FiltrosCasos(
+    vendedorId: int.tryParse(q['vendedor_id'] ?? ''),
+    motivo: motivosCaso.containsKey(q['motivo']) ? q['motivo']! : '',
+  );
+
+  Map<String, String> paraQuery() => {
+    if (vendedorId != null) 'vendedor_id': '$vendedorId',
+    if (motivo.isNotEmpty) 'motivo': motivo,
+  };
+
+  String paraRota() => Uri(
+    path: '/casos-sucesso',
+    queryParameters: paraQuery().isEmpty ? null : paraQuery(),
+  ).toString();
+
+  @override
+  bool operator ==(Object other) =>
+      other is FiltrosCasos &&
+      other.vendedorId == vendedorId &&
+      other.motivo == motivo;
+
+  @override
+  int get hashCode => Object.hash(vendedorId, motivo);
 }

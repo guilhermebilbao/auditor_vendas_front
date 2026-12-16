@@ -27,6 +27,7 @@ class Vendedor {
     required this.email,
     required this.ativo,
     this.instancia,
+    this.casosSucesso,
   });
 
   final int id;
@@ -35,6 +36,10 @@ class Vendedor {
   final String email;
   final bool ativo;
   final InstanciaResumo? instancia;
+
+  /// Quantos casos de sucesso o vendedor tem (spec 36). Só no detalhe, e nulo
+  /// num backend sem a spec.
+  final int? casosSucesso;
 
   factory Vendedor.deJson(Map<String, dynamic> j) => Vendedor(
     id: inteiro(j['id']) ?? 0,
@@ -45,6 +50,7 @@ class Vendedor {
     instancia: j['instancia'] is Map
         ? InstanciaResumo.deJson(mapa(j['instancia']))
         : null,
+    casosSucesso: inteiro(j['casos_sucesso']),
   );
 }
 

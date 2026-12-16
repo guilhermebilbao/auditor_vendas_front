@@ -18,6 +18,7 @@ import '../features/atuacao/atuacao_tela.dart';
 import '../features/atuacao/modelos.dart';
 import '../features/atuacao/painel_tela.dart';
 import '../features/atuacao/vendedor_tela.dart';
+import '../features/leads/casos_tela.dart';
 import '../features/leads/lead_tela.dart';
 import '../features/leads/leads_tela.dart';
 import '../features/leads/modelos.dart';
@@ -196,6 +197,12 @@ final roteadorProvider = Provider<GoRouter>((ref) {
           id: _id(state),
           periodo: Periodo.daUrl(state.uri.queryParameters),
         ),
+      ),
+      // Casos de sucesso da loja (spec 36), com os filtros na URL.
+      GoRoute(
+        path: '/casos-sucesso',
+        builder: (context, state) =>
+            CasosTela(filtros: FiltrosCasos.daUrl(state.uri.queryParameters)),
       ),
       GoRoute(path: '/conta', builder: (context, state) => const ContaTela()),
       GoRoute(

@@ -15,6 +15,7 @@ import '../conversa/conversa_controller.dart';
 import '../conversa/conversa_view.dart';
 import '../fipe/fipe_repo.dart';
 import '../fipe/painel_fipe.dart';
+import 'caso_sucesso.dart';
 import 'curtida.dart';
 import 'leads_repo.dart';
 import 'modelos.dart';
@@ -119,6 +120,41 @@ class _LeadTelaState extends ConsumerState<LeadTela> {
     context.canPop() ? context.pop('pessoal') : context.go('/leads');
   }
 
+  /// Marca ou edita o caso de sucesso (spec 36).
+  Future<void> _marcarCaso(LeadDetalhe detalhe) async {
+    final caso = await abrirFolhaCaso(
+      context,
+      leadId: widget.id,
+      atual: detalhe.caso,
+    );
+    if (caso == null || !mounted) return;
+    ref.invalidate(leadProvider(widget.id));
+    snack(
+      context,
+      detalhe.caso == null
+          ? 'Marcado como caso de sucesso.'
+          : 'Caso de sucesso atualizado.',
+    );
+  }
+
+  Future<void> _desmarcarCaso() async {
+    final ok = await confirmar(
+      context,
+      titulo: 'Desmarcar caso de sucesso?',
+      mensagem:
+          'A conversa sai da tela "Casos de sucesso". O motivo e o '
+          'comentário serão apagados.',
+      acao: 'Desmarcar',
+    );
+    if (!ok || !mounted) return;
+    final feito = await executarAcao(
+      context,
+      () => ref.read(leadsRepoProvider).desmarcarCaso(widget.id),
+      sucesso: 'Caso de sucesso desmarcado.',
+    );
+    if (feito && mounted) ref.invalidate(leadProvider(widget.id));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -186,10 +222,29 @@ class _LeadTelaState extends ConsumerState<LeadTela> {
       tooltip: 'Mais opções',
       onSelected: (acao) => switch (acao) {
         'pessoal' => _marcarPessoal(lead, pessoal: !lead.pessoal),
+        'caso' => _marcarCaso(detalhe),
+        'desmarcar_caso' => _desmarcarCaso(),
         'exportar' => _exportar(),
         _ => _excluir(detalhe),
       },
       itemBuilder: (context) => [
+        // Caso de sucesso (spec 36): some em contato pessoal e num backend
+        // sem a spec.
+        if (detalhe.casosDisponiveis && !lead.pessoal) ...[
+          PopupMenuItem(
+            value: 'caso',
+            child: Text(
+              detalhe.caso == null
+                  ? 'Marcar como caso de sucesso'
+                  : 'Editar caso de sucesso',
+            ),
+          ),
+          if (detalhe.caso != null)
+            const PopupMenuItem(
+              value: 'desmarcar_caso',
+              child: Text('Desmarcar caso de sucesso'),
+            ),
+        ],
         if (!lead.pessoalPorEtiqueta && !lead.pessoalPorEquipe)
           PopupMenuItem(
             value: 'pessoal',
@@ -236,6 +291,7 @@ class _LeadTelaState extends ConsumerState<LeadTela> {
               controle: _conversa,
               // Recados ao vendedor (spec 31): sem eles, a conversa segue.
               recados: ref.watch(recadosProvider(widget.id)).value ?? const [],
+              caso: detalhe.caso,
             ),
           ),
         ),
@@ -420,6 +476,7 @@ class _Cabecalho extends StatelessWidget {
                   formatarTelefone(lead.telefone),
                   style: tema.textTheme.bodySmall,
                 ),
+              if (detalhe.caso != null) const SeloCaso(),
               SeloTemperatura(lead.temperatura),
               if (lead.probabilidadeConversao != null)
                 Selo(
