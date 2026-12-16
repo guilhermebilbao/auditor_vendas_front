@@ -212,6 +212,13 @@ class _CasosTelaState extends ConsumerState<CasosTela> {
             item,
             aoAbrir: () => _abrirConversa(item),
             aoParabenizar: () => parabenizarVendedor(context, ref, item.leadId),
+            aoCompartilhar: () => compartilharCaso(
+              context,
+              ref,
+              leadId: item.leadId,
+              vendedorNome: item.vendedorNome,
+              marcadoEm: item.caso.marcadoEm,
+            ),
           );
         },
       ),
@@ -226,12 +233,16 @@ class CartaoCaso extends StatelessWidget {
     super.key,
     required this.aoAbrir,
     required this.aoParabenizar,
+    this.aoCompartilhar,
     this.agora,
   });
 
   final ItemCasoSucesso item;
   final VoidCallback aoAbrir;
   final VoidCallback aoParabenizar;
+
+  /// Compartilhar sem dados do cliente (spec 36, etapa 3).
+  final VoidCallback? aoCompartilhar;
   final DateTime? agora;
 
   @override
@@ -318,6 +329,12 @@ class CartaoCaso extends StatelessWidget {
                     icon: const Icon(Icons.celebration_outlined, size: 18),
                     label: const Text('Parabenizar'),
                   ),
+                  if (aoCompartilhar != null)
+                    TextButton.icon(
+                      onPressed: aoCompartilhar,
+                      icon: const Icon(Icons.ios_share, size: 18),
+                      label: const Text('Compartilhar'),
+                    ),
                 ],
               ),
             ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/compartilhar_arquivo.dart';
 import '../../core/formatos.dart';
 import '../../widgets/estados.dart';
 import 'leads_repo.dart';
@@ -273,4 +274,112 @@ Future<void> parabenizarVendedor(
   } catch (e) {
     if (context.mounted) snackErro(context, e);
   }
+}
+
+// ==================================================================
+// Compartilhar sem dados do cliente (spec 36, etapa 3)
+// ==================================================================
+
+/// O aviso antes de compartilhar: a anonimização não pega tudo.
+const avisoConferirCaso =
+    'Confira o texto antes de enviar. Nomes de outras pessoas ou dados '
+    'escritos de um jeito diferente podem não ter sido ocultados.';
+
+/// `caso-rafael-lima-2026-12-12.txt`: sem acentos nem espaços.
+String nomeArquivoCaso(String vendedor, DateTime marcadoEm) {
+  const de = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
+  const para = 'aaaaaeeeeiiiiooooouuuucn';
+  final b = StringBuffer();
+  for (final letra in vendedor.toLowerCase().split('')) {
+    final i = de.indexOf(letra);
+    b.write(i >= 0 ? para[i] : letra);
+  }
+  final nome = b
+      .toString()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  final dia = dataIso(noFusoLoja(marcadoEm));
+  return 'caso-${nome.isEmpty ? 'vendedor' : nome}-$dia.txt';
+}
+
+typedef Compartilhar = Future<void> Function({
+  required String nome,
+  required String conteudo,
+  required String tipo,
+  String? assunto,
+});
+
+/// Busca o texto anônimo, mostra o aviso com a prévia e abre a folha de
+/// compartilhar do aparelho.
+Future<void> compartilharCaso(
+  BuildContext context,
+  WidgetRef ref, {
+  required int leadId,
+  required String vendedorNome,
+  required DateTime marcadoEm,
+  Compartilhar compartilhar = compartilharArquivo,
+}) async {
+  final String texto;
+  try {
+    texto = await ref.read(leadsRepoProvider).exportarCaso(leadId);
+  } catch (e) {
+    if (context.mounted) snackErro(context, e);
+    return;
+  }
+  if (!context.mounted) return;
+  final seguir = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Compartilhar sem dados do cliente'),
+      content: SizedBox(
+        width: 520,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              avisoConferirCaso,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    texto,
+                    style: const TextStyle(fontSize: 12, height: 1.4),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Compartilhar'),
+        ),
+      ],
+    ),
+  );
+  if (seguir != true || !context.mounted) return;
+  await executarAcao(
+    context,
+    () => compartilhar(
+      nome: nomeArquivoCaso(vendedorNome, marcadoEm),
+      conteudo: texto,
+      tipo: 'text/plain',
+      assunto: 'Caso de sucesso — ${primeiroNome(vendedorNome)}',
+    ),
+  );
 }

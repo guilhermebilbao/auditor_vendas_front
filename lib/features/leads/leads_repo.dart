@@ -158,6 +158,11 @@ class LeadsRepo {
   /// `DELETE /leads/{id}/sucesso`: desmarca. Idempotente.
   Future<void> desmarcarCaso(int id) => _api.delete('/leads/$id/sucesso');
 
+  /// `GET /leads/{id}/sucesso/exportar` (spec 36, etapa 3): o texto do caso
+  /// sem os dados do cliente, anonimizado no backend.
+  Future<String> exportarCaso(int id) async =>
+      texto((await _api.get('/leads/$id/sucesso/exportar')).data);
+
   /// `GET /casos-sucesso`: do mais recente para o mais antigo.
   Future<Pagina<ItemCasoSucesso>> casos(
     FiltrosCasos filtros, {

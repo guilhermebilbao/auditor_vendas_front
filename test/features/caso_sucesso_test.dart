@@ -48,6 +48,10 @@ class _RepoCasos implements LeadsRepo {
   }
 
   @override
+  Future<String> exportarCaso(int id) async =>
+      'Caso de sucesso — Venda fechada\n[10/12 14:32] Cliente: Oi';
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -332,6 +336,74 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+  });
+
+  group('compartilhar sem dados do cliente (spec 36, etapa 3)', () {
+    test('nome do arquivo sem acentos nem espaços', () {
+      expect(
+        nomeArquivoCaso('Rafael Lima', DateTime.utc(2026, 12, 12, 13)),
+        'caso-rafael-lima-2026-12-12.txt',
+      );
+      expect(
+        nomeArquivoCaso('João  Conceição', DateTime.utc(2026, 12, 12, 13)),
+        'caso-joao-conceicao-2026-12-12.txt',
+      );
+      expect(
+        nomeArquivoCaso('', DateTime.utc(2026, 1, 2, 13)),
+        'caso-vendedor-2026-01-02.txt',
+      );
+    });
+
+    testWidgets('avisa para conferir e só compartilha depois de confirmar', (
+      tester,
+    ) async {
+      final enviados = <(String, String)>[];
+      Future<void> falso({
+        required String nome,
+        required String conteudo,
+        required String tipo,
+        String? assunto,
+      }) async => enviados.add((nome, conteudo));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [leadsRepoProvider.overrideWithValue(_RepoCasos())],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) => TextButton(
+                  onPressed: () => compartilharCaso(
+                    context,
+                    ref,
+                    leadId: 7,
+                    vendedorNome: 'Rafael Lima',
+                    marcadoEm: DateTime.utc(2026, 12, 12, 13),
+                    compartilhar: falso,
+                  ),
+                  child: const Text('compartilhar'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('compartilhar'));
+      await tester.pumpAndSettle();
+      expect(find.text(avisoConferirCaso), findsOneWidget);
+      expect(find.textContaining('Cliente: Oi'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(enviados, isEmpty);
+
+      await tester.tap(find.text('compartilhar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Compartilhar'));
+      await tester.pumpAndSettle();
+      expect(enviados, hasLength(1));
+      expect(enviados.single.$1, 'caso-rafael-lima-2026-12-12.txt');
+      expect(enviados.single.$2, startsWith('Caso de sucesso — Venda fechada'));
     });
   });
 }

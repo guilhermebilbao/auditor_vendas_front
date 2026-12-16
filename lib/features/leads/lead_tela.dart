@@ -224,6 +224,13 @@ class _LeadTelaState extends ConsumerState<LeadTela> {
         'pessoal' => _marcarPessoal(lead, pessoal: !lead.pessoal),
         'caso' => _marcarCaso(detalhe),
         'desmarcar_caso' => _desmarcarCaso(),
+        'compartilhar_caso' => compartilharCaso(
+          context,
+          ref,
+          leadId: widget.id,
+          vendedorNome: lead.vendedorNome,
+          marcadoEm: detalhe.caso!.marcadoEm,
+        ),
         'exportar' => _exportar(),
         _ => _excluir(detalhe),
       },
@@ -239,11 +246,16 @@ class _LeadTelaState extends ConsumerState<LeadTela> {
                   : 'Editar caso de sucesso',
             ),
           ),
-          if (detalhe.caso != null)
-            const PopupMenuItem(
+          if (detalhe.caso != null) ...const [
+            PopupMenuItem(
+              value: 'compartilhar_caso',
+              child: Text('Compartilhar sem dados do cliente'),
+            ),
+            PopupMenuItem(
               value: 'desmarcar_caso',
               child: Text('Desmarcar caso de sucesso'),
             ),
+          ],
         ],
         if (!lead.pessoalPorEtiqueta && !lead.pessoalPorEquipe)
           PopupMenuItem(
