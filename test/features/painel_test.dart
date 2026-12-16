@@ -45,12 +45,14 @@ MetricasGrupo _grupo({
   String nome = '',
   double? foraSla = 20.9,
   int aguardando = 18,
+  int respostas = 100,
+  int respostasForaSla = 21,
 }) => MetricasGrupo(
   vendedorId: vendedorId,
   vendedorNome: nome,
   leads: 27,
-  respostas: 100,
-  respostasForaSla: 21,
+  respostas: respostas,
+  respostasForaSla: respostasForaSla,
   percentualForaSla: foraSla,
   tempoPrimeiraResposta: const Distribuicao(p50Seg: 60),
   tempoResposta: const Distribuicao(p50Seg: 60, p90Seg: 5040),
@@ -100,21 +102,33 @@ Future<void> _abrirPainel(
   List<Lead>? fila,
   List<Lead> curtidos = const [],
   LeadsRepo? repo,
+  MetricasAgregadas? metricasFixas,
 }) async {
   tester.view.physicalSize = tamanho;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
-  final metricas = MetricasAgregadas(
-    slaRespostaSeg: 900,
-    total: _grupo(aguardando: aguardando),
-    porVendedor: [_grupo(vendedorId: 1, nome: 'Guilherme Vendedor')],
-  );
+  final metricas =
+      metricasFixas ??
+      MetricasAgregadas(
+        slaRespostaSeg: 900,
+        total: _grupo(aguardando: aguardando),
+        porVendedor: [_grupo(vendedorId: 1, nome: 'Guilherme Vendedor')],
+      );
   final roteador = GoRouter(
     routes: [
       GoRoute(
         path: '/',
         builder: (_, _) => PainelTela(periodo: Periodo.deTipo('30d')),
+      ),
+      GoRoute(
+        path: '/vendedores/:id',
+        builder: (_, estado) => Scaffold(
+          body: Text(
+            'Tela do vendedor ${estado.pathParameters['id']} '
+            '${estado.uri.queryParameters['periodo']}',
+          ),
+        ),
       ),
     ],
   );
@@ -397,6 +411,127 @@ void main() {
       final s = separarCurtidos([a, b], [a], (l) => l.id != 1 && l.curtido);
       expect(s.curtidos, isEmpty);
       expect(s.resto.map((l) => l.id), [1, 2]);
+    });
+  });
+
+  group('ranking da meta de resposta (spec 35)', () {
+    // Rafael: 134 de 140 (4,3% fora); Camila: 9 de 10 (10% fora); Bruno sem
+    // respostas. Loja: 143 de 150, 4,7% fora.
+    final metricas = MetricasAgregadas(
+      slaRespostaSeg: 900,
+      total: _grupo(foraSla: 4.7, respostas: 150, respostasForaSla: 7),
+      porVendedor: [
+        _grupo(
+          vendedorId: 2,
+          nome: 'Camila Rocha',
+          foraSla: 10,
+          respostas: 10,
+          respostasForaSla: 1,
+        ),
+        _grupo(
+          vendedorId: 3,
+          nome: 'Bruno Alves',
+          foraSla: null,
+          respostas: 0,
+          respostasForaSla: 0,
+        ),
+        _grupo(
+          vendedorId: 1,
+          nome: 'Rafael Lima',
+          foraSla: 4.3,
+          respostas: 140,
+          respostasForaSla: 6,
+        ),
+      ],
+    );
+
+    testWidgets('tocar no cartão abre o ranking; tocar no vendedor abre a '
+        'tela dele', (tester) async {
+      await _abrirPainel(
+        tester,
+        tamanho: const Size(412, 2400),
+        brilho: Brightness.light,
+        metricasFixas: metricas,
+      );
+      expect(find.text('95,3%'), findsOneWidget); // o cartão
+      await tester.tap(find.text('Respostas dentro da meta'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ranking da meta de resposta'), findsOneWidget);
+      expect(
+        find.text('Últimos 30 dias · meta: responder em até 15 min'),
+        findsOneWidget,
+      );
+      expect(find.text('143 de 150 respostas dentro da meta'), findsOneWidget);
+      expect(find.text('95,3%'), findsNWidgets(2)); // cartão e total iguais
+      expect(find.text('Sem respostas no período'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Rafael Lima').last).dy,
+        lessThan(tester.getTopLeft(find.text('Camila Rocha').last).dy),
+      );
+      expect(
+        find.textContaining('134 de 140 respostas · mediana 1 min'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'^1º, Rafael Lima, 95,7% dentro da meta, 134 de 140'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Camila Rocha').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Tela do vendedor 2 30d'), findsOneWidget);
+    });
+
+    testWidgets('sem respostas no período, o cartão não abre o ranking', (
+      tester,
+    ) async {
+      await _abrirPainel(
+        tester,
+        tamanho: const Size(412, 2400),
+        brilho: Brightness.dark,
+        metricasFixas: MetricasAgregadas(
+          slaRespostaSeg: 900,
+          total: _grupo(foraSla: null, respostas: 0, respostasForaSla: 0),
+          porVendedor: const [],
+        ),
+      );
+      expect(find.text('Sem respostas no período'), findsOneWidget);
+      await tester.tap(find.text('Respostas dentro da meta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ranking da meta de resposta'), findsNothing);
+    });
+
+    testWidgets('celular pequeno com letra grande: sem estouro de layout', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _abrirPainel(
+        tester,
+        tamanho: const Size(320, 3000),
+        brilho: Brightness.dark,
+        metricasFixas: metricas,
+      );
+      await tester.tap(find.text('Respostas dentro da meta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ranking da meta de resposta'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no desktop, abre como diálogo', (tester) async {
+      await _abrirPainel(
+        tester,
+        tamanho: const Size(1280, 1600),
+        brilho: Brightness.light,
+        metricasFixas: metricas,
+      );
+      await tester.tap(find.text('Respostas dentro da meta'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

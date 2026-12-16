@@ -19,6 +19,7 @@ import 'componentes.dart';
 import 'contador_icone.dart';
 import 'modelos.dart';
 import 'painel_blocos.dart';
+import 'ranking_meta.dart';
 
 /// Painel inicial (F05, itens 1 a 5), no layout do redesenho: identidade da
 /// loja no topo, o que precisa de ação primeiro, e a marca EmplaKey na
@@ -79,6 +80,13 @@ class _PainelTelaState extends ConsumerState<PainelTela> {
   // O período fica na URL e vale para todos os blocos da tela.
   void _mudarPeriodo(Periodo periodo) => context.go(
     Uri(path: '/', queryParameters: periodo.paraQuery()).toString(),
+  );
+
+  void _abrirVendedor(int id) => context.push(
+    Uri(
+      path: '/vendedores/$id',
+      queryParameters: widget.periodo.paraQuery(),
+    ).toString(),
   );
 
   void _abrirLead(Lead lead) => context.push('/leads/${lead.id}');
@@ -189,6 +197,13 @@ class _PainelTelaState extends ConsumerState<PainelTela> {
           percentualForaSla: m.total.percentualForaSla,
           slaSeg: m.slaRespostaSeg,
           variacaoPontos: variacao,
+          // Ranking por vendedor no mesmo período (spec 35).
+          aoTocar: () => abrirRankingMeta(
+            context,
+            metricas: m,
+            periodo: widget.periodo,
+            aoAbrirVendedor: _abrirVendedor,
+          ),
         ),
         espaco,
         GradeKpis(m),
@@ -201,15 +216,7 @@ class _PainelTelaState extends ConsumerState<PainelTela> {
       if (m == null)
         const Esqueleto(altura: 120)
       else
-        TabelaVendedores(
-          m.porVendedor,
-          aoTocar: (id) => context.push(
-            Uri(
-              path: '/vendedores/$id',
-              queryParameters: widget.periodo.paraQuery(),
-            ).toString(),
-          ),
-        ),
+        TabelaVendedores(m.porVendedor, aoTocar: _abrirVendedor),
     ];
 
     List<Widget> semResposta() => [

@@ -436,11 +436,16 @@ class CartaoMedidor extends StatelessWidget {
     required this.percentualForaSla,
     required this.slaSeg,
     this.variacaoPontos,
+    this.aoTocar,
   });
 
   /// `null` = sem respostas no período.
   final double? percentualForaSla;
   final int slaSeg;
+
+  /// Abre o ranking por vendedor (spec 35). Sem respostas no período, o
+  /// cartão não é tocável.
+  final VoidCallback? aoTocar;
 
   /// Dentro da meta agora menos dentro da meta no período anterior.
   final double? variacaoPontos;
@@ -523,7 +528,7 @@ class CartaoMedidor extends StatelessWidget {
       ],
     );
 
-    return CartaoBase(
+    final cartao = CartaoBase(
       child: LayoutBuilder(
         builder: (context, limites) {
           // Em tela estreita o medidor vai para cima do texto.
@@ -557,6 +562,19 @@ class CartaoMedidor extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+    if (aoTocar == null || dentro == null) return cartao;
+    return Semantics(
+      button: true,
+      onTapHint: 'Ver o ranking por vendedor',
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: aoTocar,
+          borderRadius: BorderRadius.circular(Medidas.raioCartaoGrande),
+          child: cartao,
+        ),
       ),
     );
   }
@@ -999,9 +1017,13 @@ class _CabecalhoGrupo extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            total == 1 ? '1 cliente' : '$total clientes',
-            style: TextStyle(fontSize: 13, color: c.textoSuave),
+          Flexible(
+            child: Text(
+              total == 1 ? '1 cliente' : '$total clientes',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, color: c.textoSuave),
+            ),
           ),
         ],
       ),
