@@ -106,6 +106,10 @@ class _LeadsTelaState extends ConsumerState<LeadsTela> {
     // Excluído, ou marcado/desmarcado como contato pessoal: sai desta lista.
     if (resultado == 'excluido' || resultado == 'pessoal') {
       _controle.remover(lead.id);
+    } else if (widget.filtros.sucesso && mounted) {
+      // O caso pode ter sido desmarcado na conversa (spec 37): recarrega para
+      // o lead sair da lista.
+      _controle.carregar();
     }
   }
 
@@ -174,7 +178,8 @@ class _LeadsTelaState extends ConsumerState<LeadsTela> {
                       f.haMaisDe.isEmpty &&
                       f.temperatura.isEmpty &&
                       !f.pessoais &&
-                      !f.curtidos,
+                      !f.curtidos &&
+                      !f.sucesso,
                   atalho,
                 ),
                 chip(
@@ -205,6 +210,12 @@ class _LeadsTelaState extends ConsumerState<LeadsTela> {
                     vendedorId: f.vendedorId,
                     curtidos: true,
                   ),
+                ),
+                // Casos de sucesso (spec 37): a mesma lista, só com os casos.
+                chip(
+                  'Casos de sucesso',
+                  f.sucesso,
+                  FiltrosLeads(q: f.q, vendedorId: f.vendedorId, sucesso: true),
                 ),
                 chip(
                   'Nunca auditados',
@@ -249,7 +260,9 @@ class _LeadsTelaState extends ConsumerState<LeadsTela> {
     }
     if (c.itens.isEmpty) {
       return Vazio(
-        'Nenhum lead encontrado com esses filtros',
+        widget.filtros.sucesso
+            ? 'Nenhum caso de sucesso com esses filtros.'
+            : 'Nenhum lead encontrado com esses filtros',
         acao: widget.filtros.vazio ? null : 'Limpar filtros',
         aoAgir: () {
           _busca.clear();
@@ -512,6 +525,7 @@ class _FolhaFiltrosState extends ConsumerState<_FolhaFiltros> {
                             _haMaisDe.isEmpty,
                         haMaisDe: _haMaisDe,
                         curtidos: widget.filtros.curtidos,
+                        sucesso: widget.filtros.sucesso,
                       ),
                     ),
                     child: const Text('Aplicar'),

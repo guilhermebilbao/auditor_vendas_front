@@ -5,6 +5,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:auditor_vendas_front/widgets/navegacao.dart';
+
 import '../apoio.dart';
 
 String _ha(Duration d) => DateTime.now().subtract(d).toUtc().toIso8601String();
@@ -17,6 +19,7 @@ Map<String, dynamic> _lead(
   String temperatura = '',
   bool pessoal = false,
   String? origem,
+  bool sucesso = false,
 }) => {
   'id': id,
   'vendedor_id': 1,
@@ -31,6 +34,7 @@ Map<String, dynamic> _lead(
   'probabilidade_conversao': prob,
   'pessoal': pessoal,
   'pessoal_origem': origem,
+  'sucesso': sucesso,
 };
 
 Map<String, dynamic> _pagina(List<Map<String, dynamic>> itens) => {
@@ -175,6 +179,62 @@ void main() {
 
       expect(roteador.state.uri.toString(), '/leads');
       expect(_ultimaBusca(s).containsKey('q'), isFalse);
+    });
+
+    testWidgets('atalho Casos de sucesso (spec 37)', (tester) async {
+      final s = _servidor();
+      final roteador = await abrirAppEm(tester, s, '/leads?q=Ri');
+
+      final atalho = find.widgetWithText(ChoiceChip, 'Casos de sucesso');
+      await tester.ensureVisible(atalho);
+      await tester.tap(atalho);
+      await tester.pumpAndSettle();
+      expect(roteador.state.uri.queryParameters, {
+        'q': 'Ri',
+        'sucesso': 'true',
+      });
+      expect(_ultimaBusca(s)['sucesso'], 'true');
+      // Backend sem a spec 37 devolve os dois leads: só o caso aparece.
+      expect(find.text('Fernanda Costa'), findsNothing);
+      expect(find.text('Ricardo Almeida'), findsNothing);
+      final ligado = tester.widget<ChoiceChip>(atalho);
+      expect(ligado.selected, isTrue);
+
+      final todos = find.widgetWithText(ChoiceChip, 'Todos');
+      await tester.ensureVisible(todos);
+      await tester.tap(todos);
+      await tester.pumpAndSettle();
+      expect(roteador.state.uri.queryParameters, {'q': 'Ri'});
+    });
+
+    testWidgets('casos de sucesso: vazio e caso desmarcado na conversa', (
+      tester,
+    ) async {
+      final s = _servidor()
+        ..quando(
+          'GET /leads',
+          _pagina([
+            _lead(1, 'Ricardo Almeida', sucesso: true),
+            _lead(2, 'Fernanda Costa'),
+          ]),
+        );
+      await abrirAppEm(tester, s, '/leads?sucesso=true');
+      expect(find.text('Ricardo Almeida'), findsOneWidget);
+      expect(find.text('Fernanda Costa'), findsNothing);
+
+      await tester.tap(find.text('Ricardo Almeida'));
+      await tester.pumpAndSettle();
+      // Desmarcado na conversa: ao voltar, a lista é recarregada.
+      s.quando('GET /leads', _pagina([]));
+      await tester.tap(find.byType(BotaoVoltar));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ricardo Almeida'), findsNothing);
+      expect(
+        find.text('Nenhum caso de sucesso com esses filtros.'),
+        findsOneWidget,
+      );
+      expect(find.text('Limpar filtros'), findsOneWidget);
     });
 
     testWidgets('erro na consulta oferece tentar de novo', (tester) async {

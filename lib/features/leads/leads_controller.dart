@@ -31,7 +31,7 @@ class LeadsController extends ChangeNotifier {
     final inicio = _agora();
     try {
       final pagina = await _repo.listar(filtros);
-      itens = pagina.itens;
+      itens = _soDoFiltro(pagina.itens);
       _cursor = pagina.proximoCursor;
       _ultimaConsulta = inicio;
     } catch (e) {
@@ -51,7 +51,7 @@ class LeadsController extends ChangeNotifier {
       final conhecidos = {for (final l in itens) l.id};
       itens = [
         ...itens,
-        ...pagina.itens.where((l) => !conhecidos.contains(l.id)),
+        ..._soDoFiltro(pagina.itens).where((l) => !conhecidos.contains(l.id)),
       ];
       _cursor = pagina.proximoCursor;
     } finally {
@@ -76,7 +76,7 @@ class LeadsController extends ChangeNotifier {
     if (pagina.itens.isEmpty) return;
 
     final porId = {for (final l in itens) l.id: l};
-    for (final lead in pagina.itens) {
+    for (final lead in _soDoFiltro(pagina.itens)) {
       porId[lead.id] = lead;
     }
     final epoca = DateTime.fromMillisecondsSinceEpoch(0);
@@ -89,6 +89,11 @@ class LeadsController extends ChangeNotifier {
       });
     _avisar();
   }
+
+  /// Um backend sem a spec 37 ignora `sucesso=true` e devolve todos os leads:
+  /// com o atalho ligado, só os casos de sucesso entram na lista.
+  List<Lead> _soDoFiltro(List<Lead> leads) =>
+      filtros.sucesso ? leads.where((l) => l.sucesso).toList() : leads;
 
   void remover(int leadId) {
     itens = itens.where((l) => l.id != leadId).toList();

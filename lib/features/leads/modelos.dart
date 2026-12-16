@@ -306,6 +306,7 @@ class FiltrosLeads {
     this.haMaisDe = '',
     this.pessoais = false,
     this.curtidos = false,
+    this.sucesso = false,
   });
 
   final String q;
@@ -326,6 +327,9 @@ class FiltrosLeads {
   /// Só os leads curtidos pelo gerente (spec 34).
   final bool curtidos;
 
+  /// Só os casos de sucesso (spec 37).
+  final bool sucesso;
+
   factory FiltrosLeads.daUrl(Map<String, String> q) => FiltrosLeads(
     q: q['q'] ?? '',
     vendedorId: int.tryParse(q['vendedor_id'] ?? ''),
@@ -336,6 +340,7 @@ class FiltrosLeads {
     haMaisDe: q['ha_mais_de'] ?? '',
     pessoais: q['pessoais'] == 'true',
     curtidos: q['curtidos'] == 'true',
+    sucesso: q['sucesso'] == 'true',
   );
 
   /// Parâmetros para a URL do app e para `GET /leads`.
@@ -349,6 +354,7 @@ class FiltrosLeads {
     if (haMaisDe.isNotEmpty) 'ha_mais_de': haMaisDe,
     if (pessoais) 'pessoais': 'true',
     if (curtidos) 'curtidos': 'true',
+    if (sucesso) 'sucesso': 'true',
   };
 
   String paraRota() =>
@@ -376,6 +382,7 @@ class FiltrosLeads {
     haMaisDe: haMaisDe,
     pessoais: pessoais,
     curtidos: curtidos,
+    sucesso: sucesso,
   );
 
   @override
@@ -389,7 +396,8 @@ class FiltrosLeads {
       other.aguardandoResposta == aguardandoResposta &&
       other.haMaisDe == haMaisDe &&
       other.pessoais == pessoais &&
-      other.curtidos == curtidos;
+      other.curtidos == curtidos &&
+      other.sucesso == sucesso;
 
   @override
   int get hashCode => Object.hash(
@@ -402,6 +410,7 @@ class FiltrosLeads {
     haMaisDe,
     pessoais,
     curtidos,
+    sucesso,
   );
 }
 
