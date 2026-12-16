@@ -887,7 +887,7 @@ class ListaEsquecidos extends StatelessWidget {
   /// vale o que veio do servidor.
   final bool Function(Lead)? ehCurtido;
 
-  /// O coração em cada linha (spec 34).
+  /// O olho em cada linha (spec 34).
   final bool mostrarCurtir;
 
   /// Recado ao vendedor pelo WhatsApp do gerente (spec 31, etapa 3).
@@ -984,7 +984,7 @@ class ListaEsquecidos extends StatelessWidget {
 class _CabecalhoGrupo extends StatelessWidget {
   const _CabecalhoGrupo({required this.vendedor, required this.total});
 
-  /// Nulo no grupo "Curtidos" (spec 34): o coração no lugar das iniciais.
+  /// Nulo no grupo "Curtidos" (spec 34): o olho no lugar das iniciais.
   final String? vendedor;
   final int total;
 
@@ -999,7 +999,7 @@ class _CabecalhoGrupo extends StatelessWidget {
           if (vendedor == null)
             const SizedBox.square(
               dimension: 36,
-              child: Icon(Icons.favorite, color: corCurtido, size: 24),
+              child: Icon(Icons.visibility, color: corCurtido, size: 24),
             )
           else
             AvatarIniciais(vendedor!),
@@ -1067,7 +1067,7 @@ class _LinhaCliente extends StatelessWidget {
       fundo: critico ? c.criticoFundo : c.atencaoFundo,
     );
     final letraGrande = MediaQuery.textScalerOf(context).scale(10) > 13;
-    // Celular estreito: o coração e o megafone ficam compactos.
+    // Celular estreito: o olho e o megafone ficam compactos.
     final estreito = MediaQuery.sizeOf(context).width < 360;
 
     return InkWell(
@@ -1119,23 +1119,6 @@ class _LinhaCliente extends StatelessWidget {
                 color: c.atencao,
                 icon: const Icon(Icons.campaign_outlined, size: 22),
               ),
-            const SizedBox(width: 4),
-            SizedBox.square(
-              dimension: Medidas.alvoToque,
-              child: IconButton(
-                onPressed: aoAbrir,
-                tooltip: 'Abrir conversa com $titulo',
-                padding: EdgeInsets.zero,
-                style: IconButton.styleFrom(
-                  foregroundColor: c.marcaTexto,
-                  side: BorderSide(color: c.marcaTexto, width: 1.5),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(Medidas.raioControle),
-                  ),
-                ),
-                icon: const Icon(Icons.chat_bubble_outline, size: 20),
-              ),
-            ),
           ],
         ),
       ),

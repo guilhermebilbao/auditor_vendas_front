@@ -10,7 +10,7 @@ import 'modelos.dart';
 // Leads curtidos (spec 34, etapa 2)
 //
 // O gerente curte um lead e ele vai para o grupo "Curtidos", no topo da fila
-// do Painel. O toque muda o coração na hora, em todas as telas: a curtida feita
+// do Painel. O toque muda o olho na hora, em todas as telas: a curtida feita
 // aqui vale até as telas receberem o estado novo do servidor.
 // ==================================================================
 
@@ -95,7 +95,7 @@ class CurtidasNotifier extends Notifier<Map<int, CurtidaLocal>> {
   return (curtidos: doGrupo, resto: resto);
 }
 
-/// O coração do lead: preenchido se curtido. Contato pessoal não tem coração.
+/// O olho do lead: preenchido se curtido. Contato pessoal não tem olho.
 class BotaoCurtir extends ConsumerWidget {
   const BotaoCurtir(
     this.lead, {
@@ -132,11 +132,11 @@ class BotaoCurtir extends ConsumerWidget {
           if (context.mounted) snackErro(context, e);
         }
       },
-      icon: Icon(Icons.favorite_border, size: tamanho),
-      selectedIcon: Icon(Icons.favorite, size: tamanho),
+      icon: Icon(Icons.visibility_outlined, size: tamanho),
+      selectedIcon: Icon(Icons.visibility, size: tamanho),
     );
   }
 }
 
-/// O vermelho do coração, legível nos dois temas.
+/// O vermelho do olho de curtido, legível nos dois temas.
 const corCurtido = Color(0xFFE5484D);
