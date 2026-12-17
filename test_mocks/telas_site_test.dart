@@ -2,7 +2,8 @@
 //
 // Não faz parte da suíte normal (fica fora de test/). Para gerar:
 //   flutter test test_mocks/telas_site_test.dart --update-goldens
-// As imagens saem em test_mocks/saida/.
+// As imagens saem em test_mocks/saida/: as do tema escuro com o nome usado
+// pelo site, e as do tema claro com o sufixo "-claro".
 import 'dart:io';
 
 import 'package:auditor_vendas_front/features/leads/recado.dart';
@@ -509,16 +510,24 @@ Future<void> _esperar(WidgetTester tester, [int vezes = 20]) async {
   }
 }
 
+/// Sufixo do arquivo: as telas escuras mantêm o nome usado pelo site, e as
+/// claras ganham "-claro".
+var _sufixo = '';
+
 Future<void> _foto(WidgetTester tester, String nome) async {
   await _esperar(tester, 10);
-  await expectLater(find.byType(App), matchesGoldenFile('saida/$nome.png'));
+  await expectLater(
+    find.byType(App),
+    matchesGoldenFile('saida/$nome$_sufixo.png'),
+  );
 }
 
 void main() {
   setUpAll(_carregarFontes);
 
-  for (final brilho in [Brightness.dark]) {
+  for (final brilho in [Brightness.dark, Brightness.light]) {
     testWidgets('telas do app para o site (${brilho.name})', (tester) async {
+      _sufixo = brilho == Brightness.light ? '-claro' : '';
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 3;
       tester.platformDispatcher.platformBrightnessTestValue = brilho;
@@ -538,6 +547,14 @@ void main() {
       );
       await _esperar(tester, 40);
       await _foto(tester, 'painel');
+
+      // Ranking da meta de resposta (spec 35).
+      await tester.tap(find.text('Respostas dentro da meta'));
+      await _esperar(tester);
+      await _foto(tester, 'ranking-meta');
+      Navigator.of(tester.element(find.text('Ranking da meta de resposta')))
+          .pop();
+      await _esperar(tester);
 
       // Fila "Sem resposta há mais de", com o recado ao vendedor (spec 31).
       await tester.scrollUntilVisible(
@@ -578,6 +595,15 @@ void main() {
       GoRouter.of(tester.element(find.byType(Scaffold).last)).go('/atuacao');
       await _esperar(tester);
       await _foto(tester, 'atuacao');
+
+      // Hexágono das notas (spec 40).
+      await tester.tap(find.byTooltip('Mostrar os critérios').first);
+      await _esperar(tester);
+      await tester.tap(find.text('Hexágono').first);
+      await _esperar(tester);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -140));
+      await _esperar(tester);
+      await _foto(tester, 'atuacao-hexagono');
     });
   }
 }
