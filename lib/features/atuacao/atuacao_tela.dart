@@ -5,19 +5,30 @@ import 'package:go_router/go_router.dart';
 import '../../core/formatos.dart';
 import '../../widgets/barra_pilula.dart';
 import '../../widgets/estados.dart';
+import '../../widgets/hexagono_notas.dart';
 import '../../widgets/selos.dart';
 import 'componentes.dart';
 import 'atuacao_repo.dart';
 import 'modelos.dart';
 
 /// Ranking da equipe (F05, itens 6 a 8).
-class AtuacaoTela extends ConsumerWidget {
+class AtuacaoTela extends ConsumerStatefulWidget {
   const AtuacaoTela({super.key, required this.periodo});
 
   final Periodo periodo;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AtuacaoTela> createState() => _AtuacaoTelaState();
+}
+
+class _AtuacaoTelaState extends ConsumerState<AtuacaoTela> {
+  /// Barras ou hexágono nos cartões abertos (spec 40). Vale para todos os
+  /// cartões enquanto a tela estiver aberta; não é salvo.
+  bool _hexagono = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final periodo = widget.periodo;
     final consulta = (desde: periodo.desde, ate: periodo.ate);
     final ranking = ref.watch(rankingProvider(consulta));
     final tema = Theme.of(context);
@@ -63,22 +74,29 @@ class AtuacaoTela extends ConsumerWidget {
             ValorAssincrono(
               valor: ranking,
               aoTentarDeNovo: () => ref.invalidate(rankingProvider(consulta)),
-              construir: (itens) => itens.isEmpty
-                  ? const Vazio('Nenhum vendedor cadastrado.')
-                  : Column(
-                      children: [
-                        for (final item in itens)
-                          ItemRankingCartao(
-                            item,
-                            aoTocar: () => context.push(
-                              Uri(
-                                path: '/vendedores/${item.vendedorId}',
-                                queryParameters: periodo.paraQuery(),
-                              ).toString(),
-                            ),
-                          ),
-                      ],
-                    ),
+              construir: (itens) {
+                if (itens.isEmpty) {
+                  return const Vazio('Nenhum vendedor cadastrado.');
+                }
+                final media = mediaDaEquipe(itens);
+                return Column(
+                  children: [
+                    for (final item in itens)
+                      ItemRankingCartao(
+                        item,
+                        mediaEquipe: media,
+                        hexagono: _hexagono,
+                        aoMudarModo: (h) => setState(() => _hexagono = h),
+                        aoTocar: () => context.push(
+                          Uri(
+                            path: '/vendedores/${item.vendedorId}',
+                            queryParameters: periodo.paraQuery(),
+                          ).toString(),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ],
         ),
@@ -88,10 +106,25 @@ class AtuacaoTela extends ConsumerWidget {
 }
 
 class ItemRankingCartao extends StatefulWidget {
-  const ItemRankingCartao(this.item, {super.key, this.aoTocar});
+  const ItemRankingCartao(
+    this.item, {
+    super.key,
+    this.aoTocar,
+    this.mediaEquipe,
+    this.hexagono,
+    this.aoMudarModo,
+  });
 
   final ItemRanking item;
   final VoidCallback? aoTocar;
+
+  /// Contorno de referência do hexágono (spec 40); nulo, sem contorno.
+  final Map<String, double?>? mediaEquipe;
+
+  /// Modo controlado pela tela, para valer em todos os cartões. Nulo: o
+  /// cartão guarda o próprio modo.
+  final bool? hexagono;
+  final ValueChanged<bool>? aoMudarModo;
 
   @override
   State<ItemRankingCartao> createState() => _ItemRankingCartaoState();
@@ -99,6 +132,18 @@ class ItemRankingCartao extends StatefulWidget {
 
 class _ItemRankingCartaoState extends State<ItemRankingCartao> {
   bool _aberto = false;
+  bool _hexagonoLocal = false;
+
+  bool get _hexagono => widget.hexagono ?? _hexagonoLocal;
+
+  void _mudarModo(bool hexagono) {
+    final aoMudar = widget.aoMudarModo;
+    if (aoMudar != null) {
+      aoMudar(hexagono);
+    } else {
+      setState(() => _hexagonoLocal = hexagono);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -180,11 +225,40 @@ class _ItemRankingCartaoState extends State<ItemRankingCartao> {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 child: Column(
                   children: [
-                    for (final c in criterios.entries)
-                      BarraNota(
-                        rotulo: c.value,
-                        nota: item.notasCriterios[c.key],
+                    // Sem nota no período, não há o que desenhar: só as barras
+                    // vazias, como antes.
+                    if (item.notaMedia != null) ...[
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment(
+                            value: false,
+                            label: Text('Barras'),
+                            icon: Icon(Icons.bar_chart),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            label: Text('Hexágono'),
+                            icon: Icon(Icons.hexagon_outlined),
+                          ),
+                        ],
+                        selected: {_hexagono},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (s) => _mudarModo(s.first),
                       ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (item.notaMedia != null && _hexagono)
+                      HexagonoNotas(
+                        notas: item.notasCriterios,
+                        nome: item.vendedorNome,
+                        referencia: widget.mediaEquipe,
+                      )
+                    else
+                      for (final c in criterios.entries)
+                        BarraNota(
+                          rotulo: c.value,
+                          nota: item.notasCriterios[c.key],
+                        ),
                   ],
                 ),
               ),

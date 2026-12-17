@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../core/api/pagina.dart';
 import '../../core/formatos.dart';
 
@@ -242,4 +244,35 @@ class Periodo {
     String br(String iso) => iso.split('-').reversed.join('/');
     return '${br(desde)} a ${br(ate)}';
   }
+}
+
+/// Média da equipe por critério (spec 40): a média das notas dos vendedores
+/// ponderada pelos leads auditados de cada um, o que aproxima a média de todas
+/// as auditorias do período. Em cada critério entram só os vendedores com nota
+/// nele. Nula quando menos de dois vendedores têm nota no período, porque o
+/// contorno coincidiria com a área do único vendedor.
+Map<String, double?>? mediaDaEquipe(
+  List<ItemRanking> itens, {
+  Iterable<String>? chaves,
+}) {
+  final comNota = itens.where((i) => i.notaMedia != null).toList();
+  if (comNota.length < 2) return null;
+  return {
+    for (final k in chaves ?? criterios.keys) k: _mediaPonderada(comNota, k),
+  };
+}
+
+double? _mediaPonderada(List<ItemRanking> itens, String chave) {
+  var soma = 0.0;
+  var pesos = 0;
+  for (final i in itens) {
+    final nota = i.notasCriterios[chave];
+    if (nota == null) continue;
+    // Quem tem nota tem ao menos uma auditoria; o mínimo de 1 só protege
+    // contra um `leads_auditados` ausente.
+    final peso = math.max(1, i.leadsAuditados);
+    soma += nota * peso;
+    pesos += peso;
+  }
+  return pesos == 0 ? null : soma / pesos;
 }
